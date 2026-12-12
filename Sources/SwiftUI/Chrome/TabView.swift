@@ -72,6 +72,12 @@ enum TabBarMetrics {
         /// 13.3pt; 5 tabs: 84.6pt, 20pt; "Listen Now" 96.2pt among 81.7pt frames).
         var minItemWidth: CGFloat = 94
         var itemTitlePadding: CGFloat = 44          // (est.) from one long title
+        /// Up to this many tabs all get the width of the widest (title plus `equalTitlePadding`), overlapping by
+        /// `itemOverlap`, whether they fit or fill the bar. measured: iOS 27.2 simulator (3 tabs, longest title
+        /// "Household" 94pt, "Listen Now" 94.67, "Households" 98.67, "Notifications" 103.33; 2 tabs,
+        /// "Recommendations" 131.33; 3 tabs, "Recommendations" 122.67 each in a full bar)
+        var equalTabLimit = 3
+        var equalTitlePadding: CGFloat = 40
         var itemOverlapPerTab: CGFloat = 4
         /// Frames that fit overlap by this, however many there are. measured: iOS 27.2 simulator (3 tabs: icons 86pt
         /// apart, 274pt capsule)
@@ -169,7 +175,9 @@ enum TabBarMetrics {
         default:
             // iOS 26: a flat fill, darker than the bar in light mode and lighter in dark mode.
             // measured: iOS 26.5 simulator (pill 235 on a 253 bar in light, 53 on 19 in dark)
-            return Glass(pillLight: RGBA(0, 0, 0, 0.07), pillDark: RGBA(1, 1, 1, 0.14))
+            var g = Glass(pillLight: RGBA(0, 0, 0, 0.07), pillDark: RGBA(1, 1, 1, 0.14))
+            g.equalTabLimit = 0   // tabs of unequal widths. measured: iOS 26.5 simulator (GlassTabsAndSheets-1)
+            return g
         }
     }
 }
@@ -846,8 +854,9 @@ final class TabViewNode: Node {
                 func adjust(_ font: Font) -> (inout EnvironmentValues) -> Void {
                     { e in
                         e.colorScheme = scheme
+                        // `.fontDesign` on the tab view does not reach the bar. measured: iOS 27.2 simulator
+                        e.resetFont()
                         e.font = font
-                        e.fontWeight = nil
                         e.imageScale = .medium
                         e.symbolVariants = .fill
                         e.foregroundStyle = color
@@ -992,7 +1001,13 @@ final class TabViewNode: Node {
             let inner = available - extra - g.pillInset * 2
             // The overlap that makes natural frames fill the capsule exactly.
             let needed = n > 1 ? (natural.reduce(0, +) - inner) / (n - 1) : 0
-            if n <= 1 || needed <= 0 {
+            if n > 1, mainIndices.count <= g.equalTabLimit {
+                let title = mainIndices.map { items[$0].title?.sizeThatFits(.unspecified).width ?? 0 }.max() ?? 0
+                overlap = g.itemOverlap
+                let width = min(max(g.minItemWidth, title + g.equalTitlePadding), (inner + overlap * (n - 1)) / n)
+                widths = mainIndices.map { _ in width }
+                mainWidth = width * n - overlap * (n - 1) + g.pillInset * 2
+            } else if n <= 1 || needed <= 0 {
                 // They fit with room to spare: a narrower capsule, centred.
                 overlap = min(overlap, g.itemOverlap)
                 widths = natural
