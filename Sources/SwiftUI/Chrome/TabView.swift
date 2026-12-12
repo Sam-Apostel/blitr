@@ -66,14 +66,16 @@ enum TabBarMetrics {
         var pillLight: RGBA
         var pillDark: RGBA
         /// Item frames (the selection pill): at least `minItemWidth`, or the title plus `itemTitlePadding`.
-        /// Neighbouring frames overlap by up to `itemOverlapPerTab` times the number of tabs: frames that
-        /// fit even without overlap make a narrower, centred capsule; otherwise they fill the capsule,
-        /// overlapping more (up to that limit) and then shrinking.
+        /// Frames that fit even without overlap make a narrower, centred capsule, overlapping by `itemOverlap`;
+        /// otherwise they fill the capsule, overlapping more (up to `itemOverlapPerTab` times the number of tabs) and then shrinking.
         /// measured: iOS 27.0 simulator (2 tabs: 94pt frames, 8pt overlap, 188pt capsule; 4 tabs: 95.8pt,
         /// 13.3pt; 5 tabs: 84.6pt, 20pt; "Listen Now" 96.2pt among 81.7pt frames).
         var minItemWidth: CGFloat = 94
         var itemTitlePadding: CGFloat = 44          // (est.) from one long title
         var itemOverlapPerTab: CGFloat = 4
+        /// Frames that fit overlap by this, however many there are. measured: iOS 27.2 simulator (3 tabs: icons 86pt
+        /// apart, 274pt capsule)
+        var itemOverlap: CGFloat = 8
         /// Icon centre and title baseline from the capsule's top edge.
         var iconCenterY: CGFloat = 24               // measured: iOS 27.0 simulator
         var titleBaseline: CGFloat = 48.67          // measured: iOS 27.0 simulator
@@ -992,6 +994,7 @@ final class TabViewNode: Node {
             let needed = n > 1 ? (natural.reduce(0, +) - inner) / (n - 1) : 0
             if n <= 1 || needed <= 0 {
                 // They fit with room to spare: a narrower capsule, centred.
+                overlap = min(overlap, g.itemOverlap)
                 widths = natural
                 mainWidth = natural.reduce(0, +) - overlap * (n - 1) + g.pillInset * 2
             } else if needed <= overlap {
