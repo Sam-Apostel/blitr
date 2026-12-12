@@ -571,6 +571,7 @@ struct Preprocessor {
         "CoreMotion": ["iOS", "watchOS", "visionOS"],
         "Translation": ["iOS", "macOS", "visionOS"],
         "CoreSpotlight": ["iOS", "macOS", "visionOS"],
+        "HealthKit": ["iOS", "macOS", "watchOS", "visionOS"],
     ]
 
     /// Modules of the SDK whose Apple counterparts have submodules (`import CoreImage.CIFilterBuiltins`).
