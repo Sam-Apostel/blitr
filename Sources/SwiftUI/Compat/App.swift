@@ -41,9 +41,14 @@ extension Scene {
 
 extension _PreviewEntry {
     /// Renders an `App` the way it launches: the first window of its first window group.
-    public init<A: App>(app: A) {
+    /// The app is made when it is first drawn: its initializer may read and write defaults, the locale and the
+    /// clock, which the runner sets up first.
+    public init<A: App>(app: @escaping @autoclosure @MainActor () -> A) {
+        var launched: A?
         self.init(String(describing: A.self)) {
-            app.body._firstWindowContent() ?? AnyView(EmptyView())
+            let app = launched ?? app()
+            launched = app
+            return app.body._firstWindowContent() ?? AnyView(EmptyView())
         }
     }
 }
