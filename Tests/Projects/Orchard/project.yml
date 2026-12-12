@@ -57,3 +57,5 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: example.orchard.tv
         SWIFT_VERSION: '5.9'
+        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+        SWIFT_APPROACHABLE_CONCURRENCY: 'YES'

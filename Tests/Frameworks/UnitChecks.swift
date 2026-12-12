@@ -35,6 +35,11 @@ func hex<S: Sequence>(_ bytes: S) -> String where S.Element == UInt8 { bytes.map
     check("HMAC-SHA1", hex(HMAC<Insecure.SHA1>.authenticationCode(for: Data("The quick brown fox jumps over the lazy dog".utf8), using: key))
         == "de7c9b85b8b78aa6bc8a7a36f70a90701c9db4d9")
 
+    struct Reading { var value: Int; var label: String }
+    let readings = [Reading(value: 3, label: "low"), Reading(value: 8, label: "high"), Reading(value: 9, label: "high")]
+    let high = #Predicate<Reading> { $0.value > 5 && $0.label == "high" }
+    check("#Predicate evaluates", (try? readings.filter { try high.evaluate($0) }.map(\.value)) == [8, 9])
+
     check("UTType png conforms to image", UTType.png.conforms(to: .image))
     check("UTType png conforms to data", UTType.png.conforms(to: .data))
     check("UTType png not text", !UTType.png.conforms(to: .text))

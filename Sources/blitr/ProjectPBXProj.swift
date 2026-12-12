@@ -243,6 +243,9 @@ enum PBXProjectReader {
             let flags = buildSettings["OTHER_SWIFT_FLAGS"]?.strings ?? []
             for (i, flag) in flags.enumerated() where flag == "-D" && i + 1 < flags.count { conditions.append(flags[i + 1]) }
             target.compilationConditions = conditions.filter { $0 != "$(inherited)" && !$0.isEmpty }
+            for (key, value) in buildSettings.sorted(by: { $0.key < $1.key }) where key.hasPrefix("SWIFT_") {
+                if let value = value.string { SwiftLanguageSettings.apply(key, value, to: &target) }
+            }
             let infoPlist = buildSettings["INFOPLIST_FILE"]?.string.map { ProjectFiles.absolute($0, relativeTo: root) }
 
             var sources: [String] = []

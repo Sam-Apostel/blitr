@@ -255,7 +255,11 @@ struct ProjectBuild {
         if sdk, !catalogs.isEmpty {
             var declared: Set<String> = []
             for source in sources {
-                for ext in SwiftIndexer.index(Array(source.contents.utf8)).extensions { declared.formUnion(ext.members) }
+                // Only a static member of a colour's own type takes the place of a shorthand: a view modifier or an
+                // initializer that happens to be called like a colour does not.
+                for ext in SwiftIndexer.index(Array(source.contents.utf8)).extensions where ["Color", "ShapeStyle"].contains(ext.name) {
+                    declared.formUnion(ext.staticMembers)
+                }
             }
             if let symbols = ProjectResources.assetSymbols(catalogs, bundle: isPackage && stage != nil ? "Bundle.module" : "Bundle.main", declared: declared) {
                 files.append(CompiledSource(path: "/__blitr__/\(target.moduleName)/GeneratedAssetSymbols.swift", contents: symbols))

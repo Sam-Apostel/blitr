@@ -167,6 +167,8 @@ enum XcodeGenReader {
                  "WATCHOS_DEPLOYMENT_TARGET" where platform == "watchOS",
                  "MACOSX_DEPLOYMENT_TARGET" where platform == "macOS":
                 if definition["deploymentTarget"] == nil { target.deploymentTarget = value.string ?? target.deploymentTarget }
+            case _ where key.hasPrefix("SWIFT_"):
+                if let value = value.string { SwiftLanguageSettings.apply(key, value, to: &target) }
             default: break
             }
         }

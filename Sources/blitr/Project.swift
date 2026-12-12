@@ -23,6 +23,11 @@ struct ProjectTarget {
     var compilationConditions: [String] = []
     /// `-swift-version` (4, 4.2, 5, 6).
     var swiftVersion: String?
+    /// `-default-isolation`: "MainActor", or nil for the language's own default (nonisolated).
+    var defaultIsolation: String?
+    /// Upcoming and experimental language features switched on for the target.
+    var upcomingFeatures: [String] = []
+    var experimentalFeatures: [String] = []
     /// For SwiftPM targets: the package's name, used for `-package-name` and the module's `Bundle.module`.
     var packageName: String?
     var developmentLanguage: String?
@@ -370,5 +375,71 @@ enum ProjectFiles {
     static func absolute(_ path: String, relativeTo base: String) -> String {
         let joined = path.hasPrefix("/") ? path : base + "/" + path
         return (joined as NSString).standardizingPath
+    }
+}
+
+/// Build settings of an Xcode target (or an XcodeGen spec's `settings`) that change how Swift reads its sources.
+enum SwiftLanguageSettings {
+    /// SWIFT_APPROACHABLE_CONCURRENCY switches on this set of upcoming features.
+    static let approachableConcurrency = ["DisableOutwardActorInference", "GlobalActorIsolatedTypesUsability",
+                                          "InferIsolatedConformances", "InferSendableFromCaptures", "NonisolatedNonsendingByDefault"]
+    /// SWIFT_UPCOMING_FEATURE_* settings by the compiler's name for the feature. Left out: MEMBER_IMPORT_VISIBILITY and
+    /// EXISTENTIAL_ANY, which only turn accepted code into errors. The first would do so for correct code too, since
+    /// some members live in another module here than on Apple's platforms.
+    static let features = [
+        "SWIFT_UPCOMING_FEATURE_CONCISE_MAGIC_FILE": "ConciseMagicFile",
+        "SWIFT_UPCOMING_FEATURE_BARE_SLASH_REGEX": "BareSlashRegexLiterals",
+        "SWIFT_ENABLE_BARE_SLASH_REGEX": "BareSlashRegexLiterals",
+        "SWIFT_UPCOMING_FEATURE_DISABLE_OUTWARD_ACTOR_ISOLATION": "DisableOutwardActorInference",
+        "SWIFT_UPCOMING_FEATURE_DYNAMIC_ACTOR_ISOLATION": "DynamicActorIsolation",
+        "SWIFT_UPCOMING_FEATURE_FORWARD_TRAILING_CLOSURES": "ForwardTrailingClosures",
+        "SWIFT_UPCOMING_FEATURE_GLOBAL_ACTOR_ISOLATED_TYPES_USABILITY": "GlobalActorIsolatedTypesUsability",
+        "SWIFT_UPCOMING_FEATURE_GLOBAL_CONCURRENCY": "GlobalConcurrency",
+        "SWIFT_UPCOMING_FEATURE_IMPLICIT_OPEN_EXISTENTIALS": "ImplicitOpenExistentials",
+        "SWIFT_UPCOMING_FEATURE_INFER_ISOLATED_CONFORMANCES": "InferIsolatedConformances",
+        "SWIFT_UPCOMING_FEATURE_INFER_SENDABLE_FROM_CAPTURES": "InferSendableFromCaptures",
+        "SWIFT_UPCOMING_FEATURE_ISOLATED_DEFAULT_VALUES": "IsolatedDefaultValues",
+        "SWIFT_UPCOMING_FEATURE_NONISOLATED_NONSENDING_BY_DEFAULT": "NonisolatedNonsendingByDefault",
+        "SWIFT_UPCOMING_FEATURE_REGION_BASED_ISOLATION": "RegionBasedIsolation",
+    ]
+
+    /// Applies one setting to the target.
+    static func apply(_ key: String, _ value: String, to target: inout ProjectTarget) {
+        let on = ["YES", "TRUE", "1"].contains(value.uppercased())
+        switch key {
+        case "SWIFT_DEFAULT_ACTOR_ISOLATION":
+            target.defaultIsolation = value == "MainActor" ? value : nil
+        case "SWIFT_APPROACHABLE_CONCURRENCY":
+            set(approachableConcurrency, on, in: &target)
+        default:
+            if let feature = features[key] { set([feature], on, in: &target) }
+        }
+    }
+
+    private static func set(_ names: [String], _ on: Bool, in target: inout ProjectTarget) {
+        target.upcomingFeatures.removeAll { names.contains($0) }
+        if on { target.upcomingFeatures += names }
+    }
+
+    /// Features the Swift 6 language mode already includes; naming them again is a warning.
+    static let includedInSwift6: Set<String> = [
+        "ConciseMagicFile", "BareSlashRegexLiterals", "DisableOutwardActorInference", "DynamicActorIsolation",
+        "ForwardTrailingClosures", "GlobalActorIsolatedTypesUsability", "GlobalConcurrency", "ImplicitOpenExistentials",
+        "InferSendableFromCaptures", "IsolatedDefaultValues", "RegionBasedIsolation",
+    ]
+}
+
+extension ProjectTarget {
+    /// The compiler flags for the target's language: its version, default isolation, features and conditions.
+    var languageFlags: [String] {
+        let version = ModuleBuilder.swiftVersionFlag(swiftVersion)
+        var flags = ["-swift-version", version]
+        if let defaultIsolation { flags += ["-default-isolation", defaultIsolation] }
+        for feature in upcomingFeatures where version != "6" || !SwiftLanguageSettings.includedInSwift6.contains(feature) {
+            flags += ["-enable-upcoming-feature", feature]
+        }
+        for feature in experimentalFeatures { flags += ["-enable-experimental-feature", feature] }
+        for condition in compilationConditions { flags += ["-D", condition] }
+        return flags
     }
 }

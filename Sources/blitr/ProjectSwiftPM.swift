@@ -157,6 +157,9 @@ enum SwiftPMReader {
                 guard (setting["tool"] as? String) == "swift", let (kind, body) = payload(setting["kind"]) else { continue }
                 let value = (body.first as? [String: Any])?["_0"] as? String ?? body.first as? String
                 if kind == "define", let value { result.compilationConditions.append(value) }
+                if kind == "enableUpcomingFeature", let value { result.upcomingFeatures.append(value) }
+                if kind == "enableExperimentalFeature", let value { result.experimentalFeatures.append(value) }
+                if kind == "defaultIsolation", let value { result.defaultIsolation = value == "MainActor" ? value : nil }
                 if kind == "swiftLanguageMode" || kind == "swiftLanguageVersion", let value { result.swiftVersion = value }
             }
 

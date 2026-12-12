@@ -134,8 +134,7 @@ struct ModuleBuilder {
             ? rewrite(plan.sources, entry: nil, viewExpression: nil).files
             : plan.sources.map { CompiledSource(path: $0.path, contents: $0.contents) }
         let all = files + plan.generated
-        var flags = ["-swift-version", ModuleBuilder.swiftVersionFlag(target.swiftVersion)]
-        for condition in target.compilationConditions { flags += ["-D", condition] }
+        var flags = target.languageFlags
         if let package = target.packageName { flags += ["-package-name", package.filter { $0.isLetter || $0.isNumber || $0 == "_" }] }
         let key = hash([target.moduleName, sdk ? "sdk" : "native"] + flags + all.flatMap { [$0.path, $0.contents] }
                        + dependencies.map(\.key) + environmentStamp + [plan.resourceDirectory ?? ""])
@@ -252,8 +251,7 @@ struct ModuleBuilder {
         let imports = dependencies.map { "import \($0.name)\n" }.joined()
         let main = CompiledSource(path: "/__blitr__/main.swift", contents: imports + rewritten.main)
         let all = rewritten.files + plan.generated + [main]
-        var flags = ["-swift-version", ModuleBuilder.swiftVersionFlag(target.swiftVersion)]
-        for condition in target.compilationConditions { flags += ["-D", condition] }
+        let flags = target.languageFlags
         let resources = plan.bundleResources.sorted { $0.key < $1.key }
         let key = hash([target.moduleName, "runner"] + flags + all.flatMap { [$0.path, $0.contents] } + dependencies.map(\.key)
                        + environmentStamp + resources.flatMap { [$0.key, $0.value, ModuleBuilder.stamp($0.value)] })
@@ -314,10 +312,9 @@ struct ModuleBuilder {
         try? FileManager.default.removeItem(atPath: work)
         defer { try? FileManager.default.removeItem(atPath: work) }
         guard let written = try? ModuleBuilder.write(files + generated, into: work) else { return (1, "cannot write to \(work)") }
-        var arguments = ["-swift-version", ModuleBuilder.swiftVersionFlag(target.swiftVersion), "-typecheck", "-module-name", target.moduleName,
+        var arguments = target.languageFlags + ["-typecheck", "-module-name", target.moduleName,
                          "-parse-as-library", "-no-color-diagnostics", "-continue-building-after-errors", "-j\(ProcessInfo.processInfo.activeProcessorCount)"]
         if let package = target.packageName { arguments += ["-package-name", package.filter { $0.isLetter || $0.isNumber || $0 == "_" }] }
-        for condition in target.compilationConditions { arguments += ["-D", condition] }
         arguments += linkArguments(dependencies, sdk: sdk)
         if let stubs { arguments += ["-I", stubs] }
         let result = run(arguments + written)

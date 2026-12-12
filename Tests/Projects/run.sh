@@ -74,6 +74,8 @@ echo "== tvOS target"
 run 0 render $fixture/TV/Sources/TVBoardView.swift --open-fonts -v -o "$out/tv.png"
 check "the target's platform is the default --platform" has "target OrchardTV (application, tvOS 17.0)"
 check "rendered on the Apple TV profile" has "3840x2160"
+run 0 render $fixture/TV/Sources/TVBoardView.swift --project $fixture/Orchard.xcodeproj --open-fonts -v -o "$out/tv-xcodeproj.png"
+check "main-actor isolation by default is read from both descriptions" cmp "$out/tv.png" "$out/tv-xcodeproj.png"
 
 echo "== entry points"
 run 0 render $fixture/App/Sources/TreeDetailView.swift --open-fonts --view "TreeRow(tree: SampleOrchard.state.trees[1]).padding()" --layout fit -v -o "$out/view.png"
