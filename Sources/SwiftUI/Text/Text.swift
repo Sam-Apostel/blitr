@@ -332,7 +332,17 @@ final class TextNode: Node {
     }
 
     override func drawContent(_ p: Painter) {
-        textLayout(width: frame.width, height: frame.height).draw(p, in: CGRect(origin: .zero, size: frame.size))
+        let layout = textLayout(width: frame.width, height: frame.height)
+        // Negative tracking also pulls in the end of the text, and what its last letter has beyond that is cut off.
+        // measured: iOS 27.2 simulator (the last digit of "78,4" tracked by -4 ends at the text's edge)
+        guard let last = runs.last(where: { !$0.text.isEmpty }), last.kerning < 0 else {
+            layout.draw(p, in: CGRect(origin: .zero, size: frame.size))
+            return
+        }
+        p.save()
+        p.clip(Path(CGRect(x: -frame.height, y: -frame.height, width: frame.width + frame.height, height: frame.height * 3)))
+        layout.draw(p, in: CGRect(origin: .zero, size: frame.size))
+        p.restore()
     }
 }
 

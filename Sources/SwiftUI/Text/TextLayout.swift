@@ -81,15 +81,21 @@ final class TextLayout {
     init(runs: [TextRun], width: CGFloat?, height: CGFloat? = nil, options: TextLayoutOptions) {
         self.runs = runs
         self.options = options
-        var factor: CGFloat = 1
-        layout(width: width, fontScale: factor)
-        // minimumScaleFactor: shrink in steps until the text fits untruncated, and within the
-        // height offered (SwiftUI shrinks text that a full stack squeezes vertically).
+        layout(width: width, fontScale: 1)
+        // minimumScaleFactor: the largest scale at which the text fits untruncated, and within the
+        // height offered (SwiftUI shrinks text that a full stack squeezes vertically). Tracking keeps its size.
+        // measured: iOS 27.2 simulator (104pt digits in 80, 94 and 110pt: scaled by 0.644, 0.757 and 0.882)
         func overflows() -> Bool { isTruncated || height.map { size.height > $0 + 0.01 } ?? false }
-        while overflows(), options.minimumScaleFactor < 1, factor > options.minimumScaleFactor {
-            factor = max(options.minimumScaleFactor, factor - 0.05)
-            layout(width: width, fontScale: factor)
+        guard options.minimumScaleFactor < 1, overflows() else { return }
+        var fits = options.minimumScaleFactor, tooLarge: CGFloat = 1
+        layout(width: width, fontScale: fits)
+        guard !overflows() else { return }
+        while tooLarge - fits > 0.001 {
+            let middle = (fits + tooLarge) / 2
+            layout(width: width, fontScale: middle)
+            if overflows() { tooLarge = middle } else { fits = middle }
         }
+        layout(width: width, fontScale: fits)
     }
 
     // MARK: Shaping
@@ -276,7 +282,10 @@ final class TextLayout {
         if !current.isEmpty || raw.isEmpty || (glyphs.last?.isNewline ?? false) { flush() }
         paragraphEnds.insert(raw.count - 1)
         if options.avoidsOrphans, let maxWidth, options.lineLimit.map({ raw.count <= $0 }) ?? true {
-            for end in paragraphEnds.sorted() where end > 0 && !paragraphEnds.contains(end - 1) {
+            // Only in paragraphs of two lines; longer ones keep a single word on the last line.
+            // measured: iOS 27.2 simulator (the same sentences wrapped at 150...290pt)
+            for end in paragraphEnds.sorted() where end > 0 && !paragraphEnds.contains(end - 1)
+                && (end == 1 || paragraphEnds.contains(end - 2)) {
                 raw[end - 1...end] = ArraySlice(TextLayout.pushOut(raw[end - 1], raw[end], maxWidth: maxWidth))
             }
         }
