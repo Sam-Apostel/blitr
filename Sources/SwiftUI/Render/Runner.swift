@@ -25,6 +25,7 @@ public struct _PreviewEntry {
 public enum _ScreenshotRunner {
     /// Parses the runner's arguments, renders the selected preview, prints a JSON result line.
     public static func run(_ previews: [_PreviewEntry]) -> Never {
+        _RenderDefaults.isolate()
         applyLocale()
         MainActor.assumeIsolated { runOnMain(previews) }
     }
