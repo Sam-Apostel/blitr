@@ -97,7 +97,15 @@ struct NavigationGlassMetrics {
     /// An explicit `.soft` or `.hard` style is still drawn.
     var defaultScrollEdge = DefaultScrollEdge.none
 
-    static func forDesign(_ design: DesignLanguage) -> NavigationGlassMetrics { NavigationGlassMetrics() }
+    /// iOS 27: a bar with no title, items or search field takes no room, so content starts at the safe area's top
+    /// (a sheet's at its edge). measured: iOS 27.2 simulator (scroll view, stack and list, on the screen and in sheets)
+    var emptyBarTakesRoom = false
+
+    static func forDesign(_ design: DesignLanguage) -> NavigationGlassMetrics {
+        var m = NavigationGlassMetrics()
+        m.emptyBarTakesRoom = design == .liquidGlass26
+        return m
+    }
 
     /// iOS 26, in a sheet: the bar's items sit on a flat, barely visible capsule instead of glass (no rim, lens
     /// or shadow): the sheet's 236 gray turns 227 under it in light mode, 30 turns 32 in dark mode.
