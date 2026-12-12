@@ -113,6 +113,10 @@ the target's `@main App`, whose file becomes a root. `--whole-target` turns the 
 - **Fonts** among a module's resources are handed to the renderer, so `Font.custom("Name", size:)` finds
   them. `CTFontManagerRegisterFontsForURL` and friends (CoreText) register the file too, so a font is
   also found by its PostScript or family name (docs/FRAMEWORKS.md).
+- **Metal shaders**: `ShaderLibrary` functions are read from the target's `.metal` files and translated to Skia's
+  shading language when they are drawn (`Graphics/MetalShader.swift`), for `colorEffect`, `distortionEffect`,
+  `layerEffect` and `ShapeStyle` fills. A function that uses textures, arrays or other things without a
+  counterpart draws its content without the shader, with a warning saying why.
 - **Strings**: `.xcstrings` catalogs and `<lang>.lproj/*.strings` of every module are flattened into one
   table for `--locale` (falling back to the source language), which `Text("key")`, `LocalizedStringKey`
   (with `%@`/`%lld`/`%lf`/`%1$@` placeholders for interpolations, Markdown kept), `String(localized:)` and

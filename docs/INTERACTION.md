@@ -173,7 +173,7 @@ capped at 10 s.
 
 | | |
 |---|---|
-| Sheet | slides up from the bottom (critically damped spring, response 0.5; dismissal 0.42); the presenter scales back and dims as the card comes up; partial sheets fade their dimming |
+| Sheet | slides up from the bottom (critically damped spring, response 0.5; dismissal 0.42); the presenter dims as the card comes up, and scales back too before iOS 27; partial sheets fade their dimming |
 | Full-screen cover | slides up |
 | Alert | fades in while scaling from 1.15 to 1 (ease-out 0.3 s); fades out (ease-in 0.2 s) |
 | Confirmation dialog | slides up, the backdrop fades |

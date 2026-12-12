@@ -77,6 +77,7 @@ warning if a task is still busy. Two things keep that from depending on the mach
 | `Sources/UIKit`, `MapKit`, `CoreLocation`, `WidgetKit`, `ActivityKit`, `AppIntents` | shim framework modules (see "Shim modules"; docs/MAPS.md, docs/WIDGETS.md) |
 | `Sources/Combine`, `BlitrFoundation` | Combine; Foundation API missing on Linux (localization, formatters, ...) |
 | `Sources/CoreGraphics`, `ImageIO`, `CoreImage`, `CoreText`, `UniformTypeIdentifiers` and the other framework modules | Apple frameworks beyond SwiftUI (docs/FRAMEWORKS.md); CoreGraphics and UniformTypeIdentifiers sit below SwiftUI |
+| `Sources/SwiftData`, `HealthKit`, `CoreBluetooth`, `Charts` | an in-memory SwiftData (its macros: `Sources/blitr/ModelMacros.swift`); the others answer without permissions, devices or drawing |
 | `Sources/blitr` | the command-line tool and source preprocessor |
 | `Tests/Corpus` | realistic screens rendered in CI as acceptance tests |
 

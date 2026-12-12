@@ -201,7 +201,7 @@ Known limits:
 - Gestures and live animation have no effect on a still frame; scripted steps and animated captures cover
   interaction.
 - About 40 Apple frameworks beyond SwiftUI are provided ([docs/FRAMEWORKS.md](docs/FRAMEWORKS.md)). Others,
-  such as Charts, SwiftData and WebKit, are reported as missing. UIKit views inside SwiftUI are drawn when they
+  such as WebKit, are reported as missing, and Swift Charts compile but show a placeholder. UIKit views inside SwiftUI are drawn when they
   draw themselves or are built from standard UIKit views; other UIKit controls show a labelled placeholder.
 - On Linux, the Swift toolchain must be the exact version the tool was built with (the installers fetch it); on a
   Mac, Xcode with that Swift version or newer.
