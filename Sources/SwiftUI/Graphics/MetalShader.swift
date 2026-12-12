@@ -166,6 +166,47 @@ struct MetalTranslator {
         "bool2": "bool2", "packed_float2": "float2", "packed_float3": "float3", "packed_float4": "float4",
     ]
 
+    /// `a * b % c` is `blitr_mod(a * b, c)`: the operator is reserved in runtime shaders.
+    private static func withoutModulo(_ input: [Token]) -> [Token] {
+        var tokens = input
+        let closing = [")": "(", "]": "["], opening = ["(": ")", "[": "]"]
+        while let at = tokens.firstIndex(where: { $0.text == "%" }) {
+            func isOperand(_ i: Int) -> Bool { tokens[i].isWord || tokens[i].text.first?.isNumber == true || tokens[i].text.hasPrefix(".") && tokens[i].text.count > 1 }
+            // Left: the whole product before it. Right: one value.
+            var start = at
+            while start > 0 {
+                var i = start - 1
+                while i >= 0 {  // a value, read backwards: name, call, member, index
+                    if let open = closing[tokens[i].text] {
+                        var depth = 0
+                        repeat { depth += tokens[i].text == open ? -1 : closing[tokens[i].text] == open ? 1 : 0; i -= 1 } while depth > 0 && i >= 0
+                        if i >= 0, tokens[i].isWord && tokens[i].text != "return" || i >= 0 && closing[tokens[i].text] != nil { continue }
+                    } else if isOperand(i) { i -= 1 } else { break }
+                    if i >= 0, tokens[i].text == "." { i -= 1; continue }
+                    break
+                }
+                start = i + 1
+                if i > 0, ["*", "/"].contains(tokens[i].text) { start = i } else { break }
+            }
+            var end = at + 1
+            while end < tokens.count, ["-", "+", "~"].contains(tokens[end].text) { end += 1 }
+            func skipGroup() {
+                guard end < tokens.count, let close = opening[tokens[end].text] else { return }
+                let open = tokens[end].text
+                var depth = 0
+                repeat { depth += tokens[end].text == open ? 1 : tokens[end].text == close ? -1 : 0; end += 1 } while depth > 0 && end < tokens.count
+            }
+            if end < tokens.count, isOperand(end) { end += 1 } else { skipGroup() }
+            while end < tokens.count, opening[tokens[end].text] != nil || tokens[end].text == "." {
+                if tokens[end].text == "." { end += 2 } else { skipGroup() }
+            }
+            func mark(_ text: String) -> Token { Token(text: text, isWord: text.count > 1) }
+            tokens.replaceSubrange(start..<min(end, tokens.count),
+                                   with: [mark("blitr_mod"), mark("(")] + tokens[start..<at] + [mark(",")] + tokens[(at + 1)..<min(end, tokens.count)] + [mark(")")])
+        }
+        return tokens
+    }
+
     private static func rewrite(_ declaration: Declaration) throws -> String {
         var tokens = declaration.tokens
         // `SwiftUI::Layer layer`: the content is a shader of the program, not a value that can be passed along.
@@ -191,6 +232,7 @@ struct MetalTranslator {
             }
             tokens = kept
         }
+        tokens = withoutModulo(tokens)
         var out = ""
         for (i, token) in tokens.enumerated() {
             var text = token.text
@@ -252,6 +294,7 @@ struct MetalTranslator {
             float y = blitr_poly(r);
             return fract(n * 0.5) > 0.25 ? y : -y;
         }
+        int blitr_mod(int a, int b) { return a - (a / b) * b; }
         float blitr_dot(float a, float b) { return a * b; }
         float blitr_dot(float2 a, float2 b) { return blitr_fma(a.y, b.y, a.x * b.x); }
         float blitr_dot(float3 a, float3 b) { return blitr_fma(a.z, b.z, blitr_fma(a.y, b.y, a.x * b.x)); }
