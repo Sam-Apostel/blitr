@@ -39,6 +39,22 @@ enum SheetMetrics {
         /// Large detent (attached, opaque) and iPad form sheet.
         var largeCornerRadius: CGFloat = 38         // (est.)
         var formSheetCornerRadius: CGFloat = 38     // (est.)
+        /// iOS 27: a large sheet's top is the top of the safe area, over a presenter that keeps its place and is dimmed
+        /// as behind a smaller detent. measured: iOS 27.2 simulator, iPhone 17 (card at 62pt; presenter 255 -> 204)
+        var largeCoversPresenter = true
+        /// A large sheet over another: its top sits this far below the other's, which is dimmed by
+        /// `stackedDimLight`/`stackedDimDark` (the page behind both keeps its one dim). measured: iOS 27.2 simulator
+        /// (cards at 62 and 72pt; 242 -> 213 light, 28 -> 20 dark)
+        var stackedOffset: CGFloat = 10
+        var stackedDimLight: Double = 0.12
+        var stackedDimDark: Double = 0.28
+        /// On a large sheet's opaque card the grabber moves the colour under it by a constant: darker on a light card,
+        /// lighter on a dark one, in either appearance. measured: iOS 27.2 simulator (x 171.3...230.7pt, y 68...72pt;
+        /// 255,204,0 -> 197,146,0 and 28,28,30 -> 98,98,104)
+        var largeGrabberSize = CGSize(width: 59.33, height: 4)
+        var largeGrabberTop: CGFloat = 6
+        var largeGrabberDarkens = RGBA(0.2275, 0.2275, 0.2275, 1)
+        var largeGrabberLightens = RGBA(0.275, 0.275, 0.283, 1)
         /// Dark: the presenter behind a sheet below the large detent is dimmed more than before iOS 26 (light keeps 0.2).
         var partialDimDark: Double = 0.48                   // measured: iOS 27.0 simulator (presenter at 0.52 of its colour)
         /// The grabber (drag indicator), in screen points: wider, thinner and a little lower than before iOS 26.
@@ -93,6 +109,7 @@ enum SheetMetrics {
             g.grabberTop = Glass.grabberTop26
             g.grabberLight = Glass.grabberLight26
             g.grabberDark = Glass.grabberDark26
+            g.largeCoversPresenter = false
         }
         return g
     }
@@ -292,9 +309,13 @@ final class PresentationHostNode: Node {
         containerLocal = ctx.container.offsetBy(dx: -ctx.origin.x, dy: -ctx.origin.y)
         let deviceInsets = EdgeInsets(top: ctx.safeRect.minY - ctx.container.minY, leading: ctx.safeRect.minX - ctx.container.minX,
                                       bottom: ctx.container.maxY - ctx.safeRect.maxY, trailing: ctx.container.maxX - ctx.safeRect.maxX)
+        var largeSheets = 0
         for layer in layers {
             layer.deviceInsets = deviceInsets
+            let sheet = layer as? SheetLayerNode
+            sheet?.stackDepth = largeSheets
             layer.place(at: containerLocal.origin, size: containerLocal.size, ctx)
+            largeSheets = sheet?.isLargeCard == true ? largeSheets + 1 : 0
         }
         // The status bar sits on black above a pushed-back presenter.
         if let top = layers.last(where: { !($0 is DimmedCardLayerNode) }) as? SheetLayerNode, case .pushBack = top.backdrop {
@@ -318,6 +339,11 @@ final class PresentationHostNode: Node {
         case .dim(let amount):
             drawBelow(index, p)
             if amount > 0 { p.fill(Path(rect), with: .color(RGBA(0, 0, 0, amount)), in: rect) }
+        case .dimCard(let amount):
+            drawBelow(index, p)
+            if let below = index > 0 ? layers[index - 1] as? SheetLayerNode : nil {
+                p.fill(below.cardShape, with: .color(RGBA(0, 0, 0, amount)), in: below.cardRect)
+            }
         case .pushBack(let presenterTop, let dim):
             p.fill(Path(rect), with: .color(.black), in: rect)
             let s = SheetMetrics.presenterScale
@@ -340,6 +366,8 @@ class PresentationLayerNode: Node {
     enum Backdrop {
         case none
         case dim(Double)
+        /// Only the sheet right under this one is dimmed.
+        case dimCard(Double)
         /// The presenter is scaled back with its top at `presenterTop` (container coordinates).
         case pushBack(presenterTop: CGFloat, dim: Double)
     }
@@ -385,8 +413,20 @@ final class SheetLayerNode: PresentationLayerNode {
 
     override var nestedRecords: [PresentationRecord] { content.preferences[PresentationsKey.self] }
 
+    /// How many large sheets are under this one (iOS 27 stacks them).
+    var stackDepth = 0
+    private var coversPresenter: Bool {
+        env.designLanguage.isGlass && SheetMetrics.forDesign(env.designLanguage).largeCoversPresenter
+    }
+    /// Whether the card, placed in a screen of this size, is at the large detent. `layout` decides it again.
+    private(set) var isLargeCard = false
+
+    private var largeTop: CGFloat {
+        guard coversPresenter else { return deviceInsets.top + SheetMetrics.largeTopOffset }
+        return deviceInsets.top + CGFloat(stackDepth) * SheetMetrics.forDesign(env.designLanguage).stackedOffset
+    }
+
     private func top(for detent: PresentationDetent, size: CGSize) -> CGFloat {
-        let largeTop = deviceInsets.top + SheetMetrics.largeTopOffset
         let maxHeight = size.height - largeTop - deviceInsets.bottom
         let top: CGFloat
         switch detent.kind {
@@ -405,17 +445,21 @@ final class SheetLayerNode: PresentationLayerNode {
     override func layout(size: CGSize, _ ctx: PlaceContext) {
         isFormSheet = _currentConfiguration().device.idiom == .pad && env.horizontalSizeClass == .regular
         if isFormSheet { layoutFormSheet(size: size, ctx); return }
-        let largeTop = deviceInsets.top + SheetMetrics.largeTopOffset
         let detents = options.detents ?? [.large]
         let tops = detents.map { top(for: $0, size: size) }
         var cardTop = tops.max() ?? largeTop  // the smallest detent
         if let selection = options.selection, detents.contains(selection) { cardTop = top(for: selection, size: size) }
         let isLarge = cardTop <= largeTop + 0.5
         self.isLarge = isLarge
+        isLargeCard = isLarge
         showsGrabber = options.dragIndicator == .visible || (options.dragIndicator != .hidden && detents.count > 1)
 
         let dark = env.colorScheme == .dark
-        if isLarge {
+        if isLarge, coversPresenter {
+            let glass = SheetMetrics.forDesign(env.designLanguage)
+            backdrop = stackDepth > 0 ? .dimCard(dark ? glass.stackedDimDark : glass.stackedDimLight)
+                : .dim(dark ? glass.partialDimDark : SheetMetrics.partialDimLight)
+        } else if isLarge {
             backdrop = .pushBack(presenterTop: cardTop - SheetMetrics.presenterGapAboveSheet,
                                  dim: dark ? SheetMetrics.presenterDimDark : SheetMetrics.presenterDimLight)
         } else {
@@ -483,7 +527,7 @@ final class SheetLayerNode: PresentationLayerNode {
         content.place(at: CGPoint(x: cardRect.midX - c.width / 2, y: cardRect.midY - c.height / 2), size: c, inner)
     }
 
-    override func drawContent(_ p: Painter) {
+    private var cardRadius: CGFloat {
         let design = env.designLanguage
         let glass = SheetMetrics.forDesign(design)
         let defaultRadius: CGFloat
@@ -494,10 +538,26 @@ final class SheetLayerNode: PresentationLayerNode {
         } else {
             defaultRadius = isFloating ? glass.floatingCornerRadius() : glass.largeCornerRadius
         }
-        let radius = options.cornerRadius ?? defaultRadius
-        let allCorners = isFormSheet || isFloating
-        let shape = allCorners ? Path(roundedRect: cardRect, cornerRadius: radius, style: .continuous)
+        return options.cornerRadius ?? defaultRadius
+    }
+
+    var cardShape: Path {
+        let radius = cardRadius
+        return isFormSheet || isFloating ? Path(roundedRect: cardRect, cornerRadius: radius, style: .continuous)
             : Path(roundedRect: cardRect, cornerRadii: RectangleCornerRadii(topLeading: radius, topTrailing: radius), style: .continuous)
+    }
+
+    /// Whether the card is light, which decides the way the grabber stands out from it.
+    private var cardIsLight: Bool {
+        guard let paint = options.backgroundPaint, case .color(let c) = paint.kind else { return env.colorScheme == .light }
+        return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.5
+    }
+
+    override func drawContent(_ p: Painter) {
+        let design = env.designLanguage
+        let glass = SheetMetrics.forDesign(design)
+        let radius = cardRadius
+        let shape = cardShape
         let glassBackground = isFloating && options.backgroundNode == nil && options.backgroundPaint == nil
         if glassBackground {
             // The dimmed presenter has been drawn: the glass refracts it.
@@ -519,7 +579,21 @@ final class SheetLayerNode: PresentationLayerNode {
         options.backgroundNode?.draw(p)
         content.draw(p)
         p.restore()
-        if showsGrabber && design.isGlass && !isFormSheet {
+        if showsGrabber && isLarge && design.isGlass && glass.largeCoversPresenter && !isFormSheet {
+            let g = glass.largeGrabberSize
+            let r = CGRect(x: cardRect.midX - g.width / 2, y: cardRect.minY + glass.largeGrabberTop, width: g.width, height: g.height)
+            let path = Path(roundedRect: r, cornerRadius: g.height / 2, style: .circular)
+            if cardIsLight {
+                // Subtracts: the colours are inverted, lightened and inverted back.
+                p.saveLayer(.init(blendMode: .difference, bounds: r)); p.fill(path, with: .color(.white), in: r); p.restore()
+                p.saveLayer(.init(blendMode: .plusLighter, bounds: r)); p.fill(path, with: .color(glass.largeGrabberDarkens), in: r); p.restore()
+                p.saveLayer(.init(blendMode: .difference, bounds: r)); p.fill(path, with: .color(.white), in: r); p.restore()
+            } else {
+                p.saveLayer(.init(blendMode: .plusLighter, bounds: r))
+                p.fill(path, with: .color(glass.largeGrabberLightens), in: r)
+                p.restore()
+            }
+        } else if showsGrabber && design.isGlass && !isFormSheet {
             let g = glass.grabberSize
             let r = CGRect(x: cardRect.midX - g.width / 2, y: cardRect.minY + glass.grabberTop, width: g.width, height: g.height)
             let path = Path(roundedRect: r, cornerRadius: g.height / 2, style: .circular)
