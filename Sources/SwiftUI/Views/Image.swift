@@ -281,7 +281,8 @@ extension Image {
         let foreground = paint ?? ForegroundStyle()._paint(in: env)
         switch source {
         case .system(let name):
-            let font = font ?? (env.font ?? .body).resolve(in: env)
+            var font = font ?? (env.font ?? .body).resolve(in: env)
+            if let weight = env.barSymbolWeight, env.fontWeight == nil, font.weight == Font.Weight.regular.value { font.weight = weight.value }
             if let glyph = SymbolLibrary.shared.glyph(named: name, variants: env.symbolVariants, font: font, scale: env.imageScale,
                                                       imageBounds: env.renderPlatform != .tvOS) {
                 return .symbol(glyph, paint: foreground)
@@ -347,6 +348,15 @@ final class ImageNode: Node {
         let w = rect.width - (i.left + i.right) * kx, h = rect.height - (i.top + i.bottom) * ky
         guard w > 0, h > 0 else { return rect }
         return CGRect(x: rect.minX + i.left * kx, y: rect.minY + i.top * ky, width: w, height: h)
+    }
+}
+
+enum BarSymbolWeightKey: EnvironmentKey { static let defaultValue: Font.Weight? = nil }
+extension EnvironmentValues {
+    /// The weight of symbols in a glass navigation bar or toolbar whose font does not say one.
+    var barSymbolWeight: Font.Weight? {
+        get { self[BarSymbolWeightKey.self] }
+        set { self[BarSymbolWeightKey.self] = newValue }
     }
 }
 

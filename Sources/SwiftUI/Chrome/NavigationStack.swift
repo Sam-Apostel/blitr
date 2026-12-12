@@ -497,6 +497,7 @@ final class NavigationStackNode: Node {
             barAdjust = { e in
                 e.colorScheme = barScheme
                 e.font = glass.itemFont
+                e.barSymbolWeight = glass.itemSymbolWeight
                 e.imageScale = glass.itemImageScale
                 e.stackAxis = .horizontal
                 e.isInListRow = false
@@ -571,7 +572,7 @@ final class NavigationStackNode: Node {
             barAdjust(&e)
             e.foregroundStyle = nil
             e.foregroundStyleLevels = nil
-            e.fontWeight = nil
+            e.resetFont()   // `.fontDesign` does not reach the title either. measured: iOS 27.2 simulator
             e.truncationMode = .tail
         }
         let subtitleSource = glass == nil ? nil : chrome.subtitle.flatMap { $0.plain.isEmpty ? nil : $0 }
