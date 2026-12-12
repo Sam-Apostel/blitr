@@ -53,9 +53,13 @@ public enum RenderedPlatform {
     static let supportedVersions = [18, 26, 27]
     static let defaultVersion = 27
     nonisolated(unsafe) static var current = defaultVersion
+    /// The minor version asked for (`--ios 27.0`); `.max`, the newest one measured, when only the major was given.
+    nonisolated(unsafe) static var currentMinor = Int.max
     nonisolated(unsafe) static var platform = RenderPlatform.iOS
     /// watchOS defaults to the Extra Large text size on the bigger watches (46mm, 49mm), Large on the others.
     nonisolated(unsafe) static var watchTextIsExtraLarge = true
 
-    public static func isAtLeast(iOS major: Int, _ minor: Int = 0) -> Bool { current >= major }
+    public static func isAtLeast(iOS major: Int, _ minor: Int = 0) -> Bool {
+        current > major || current == major && currentMinor >= minor
+    }
 }
