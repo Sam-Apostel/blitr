@@ -33,6 +33,7 @@ struct _FieldBody: View {
     @Environment(\.renderPlatform) private var platform
     @Environment(\.designLanguage) private var design
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.multilineTextAlignment) private var textAlignment
 
     var body: some View {
         if platform == .tvOS { return AnyView(_TVFieldBody(text: text, placeholder: placeholder, secure: secure)) }
@@ -53,7 +54,7 @@ struct _FieldBody: View {
                 Text(verbatim: shown)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: textAlignment == .trailing ? .trailing : textAlignment == .center ? .center : .leading)
         .opacity(isEnabled ? 1 : 0.5)
         if bordered && glass {
             // measured: iOS 27.0 simulator (ControlsInputs): 34pt, 8pt text inset, a hairline

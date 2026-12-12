@@ -134,8 +134,12 @@ public struct DatePicker<Label: View>: View {
                 if kind == .field || kind == .stepperField {
                     _DateField(date: date, components: components, stepper: kind == .stepperField)
                 } else {
-                    if !graphical && components.contains(.date) { _DatePill(text: formatted(date, "MMM d, yyyy"), glassHeight: pillHeight) }
-                    if components.contains(.hourAndMinute) { _DatePill(text: formatted(date, "h:mm a"), glassHeight: pillHeight) }
+                    // `.font` sets the label only. measured: iOS 27.2 simulator
+                    Group {
+                        if !graphical && components.contains(.date) { _DatePill(text: formatted(date, "MMM d, yyyy"), glassHeight: pillHeight) }
+                        if components.contains(.hourAndMinute) { _DatePill(text: formatted(date, "h:mm a"), glassHeight: pillHeight) }
+                    }
+                    .env { if design.isGlass { $0.resetFont() } }
                 }
             }
             if graphical && components.contains(.date) { _GraphicalCalendar(date: date) }

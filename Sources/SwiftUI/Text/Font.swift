@@ -300,6 +300,14 @@ extension EnvironmentValues {
         get { self[FontWidthKey.self] }
         set { self[FontWidthKey.self] = newValue }
     }
+    /// Back to the system's body font, as the parts of controls that UIKit draws are, whatever `.font`,
+    /// `.fontWeight` and `.fontDesign` say.
+    mutating func resetFont() {
+        font = nil
+        fontWeight = nil
+        fontDesign = nil
+        fontWidth = nil
+    }
     public var dynamicTypeSize: DynamicTypeSize {
         get { self[DynamicTypeSizeKey.self] }
         set { self[DynamicTypeSizeKey.self] = newValue }
