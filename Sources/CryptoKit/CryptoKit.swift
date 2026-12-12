@@ -327,6 +327,37 @@ public struct HMAC<H: HashFunction> {
     }
 }
 
+/// RFC 5869.
+public struct HKDF<H: HashFunction> {
+    public static func extract<Salt: DataProtocol>(inputKeyMaterial: SymmetricKey, salt: Salt?) -> HashedAuthenticationCode<H> {
+        let salt = salt.map { Array($0) } ?? [UInt8](repeating: 0, count: H.Digest.byteCount)
+        return HMAC<H>.authenticationCode(for: inputKeyMaterial.bytes, using: SymmetricKey(data: salt))
+    }
+    public static func expand<PRK: ContiguousBytes, Info: DataProtocol>(pseudoRandomKey prk: PRK, info: Info?, outputByteCount: Int) -> SymmetricKey {
+        precondition(outputByteCount <= 255 * H.Digest.byteCount, "HKDF gives at most 255 blocks")
+        let key = SymmetricKey(data: prk), info = info.map { Array($0) } ?? []
+        var output: [UInt8] = [], block: [UInt8] = [], counter: UInt8 = 1
+        while output.count < outputByteCount {
+            block = HMAC<H>.authenticationCode(for: block + info + [counter], using: key).bytes
+            output += block
+            counter &+= 1
+        }
+        return SymmetricKey(data: Array(output.prefix(outputByteCount)))
+    }
+    public static func deriveKey<Salt: DataProtocol, Info: DataProtocol>(inputKeyMaterial: SymmetricKey, salt: Salt, info: Info, outputByteCount: Int) -> SymmetricKey {
+        expand(pseudoRandomKey: extract(inputKeyMaterial: inputKeyMaterial, salt: salt), info: info, outputByteCount: outputByteCount)
+    }
+    public static func deriveKey<Info: DataProtocol>(inputKeyMaterial: SymmetricKey, info: Info, outputByteCount: Int) -> SymmetricKey {
+        expand(pseudoRandomKey: extract(inputKeyMaterial: inputKeyMaterial, salt: [UInt8]?.none), info: info, outputByteCount: outputByteCount)
+    }
+    public static func deriveKey<Salt: DataProtocol>(inputKeyMaterial: SymmetricKey, salt: Salt, outputByteCount: Int) -> SymmetricKey {
+        expand(pseudoRandomKey: extract(inputKeyMaterial: inputKeyMaterial, salt: salt), info: [UInt8]?.none, outputByteCount: outputByteCount)
+    }
+    public static func deriveKey(inputKeyMaterial: SymmetricKey, outputByteCount: Int) -> SymmetricKey {
+        expand(pseudoRandomKey: extract(inputKeyMaterial: inputKeyMaterial, salt: [UInt8]?.none), info: [UInt8]?.none, outputByteCount: outputByteCount)
+    }
+}
+
 // MARK: - Ciphers and curves (not available)
 
 public enum CryptoKitError: Error, Sendable {
