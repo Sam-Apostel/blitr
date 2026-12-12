@@ -129,6 +129,16 @@ cmp -s "$out/defaults/1.png" "$out/defaults/2.png" && echo "ok    defaults start
 grep -q 'Launches, 7' "$out/defaults/arguments.log" && grep -q 'Registered, 12, false' "$out/defaults/arguments.log" \
   && echo "ok    launch arguments come first in the defaults" || fail "launch arguments: $(cat "$out/defaults/arguments.log")"
 
+# SwiftData: the list follows its query, a model actor's save reaches it, and typing in a number field sets the value.
+mkdir -p "$out/data"
+"$bin" render Examples/Frameworks/SwiftDataList.swift --open-fonts --scale 1 -o "$out/data/list.png" --accessibility-outline \
+  --steps 'type "Pages" "412" submit; tap "Add"' >"$out/data/list.log" 2>&1 || fail "SwiftData list"
+for expected in 'Harbours, 320' 'Found by the actor, 64' 'New book, 412' '3 books'; do
+  grep -q "$expected" "$out/data/list.log" || fail "SwiftData list: no \"$expected\" in $(cat "$out/data/list.log")"
+done
+[ "$(grep -n 'New book, 412\|Harbours, 320\|Found by the actor, 64' "$out/data/list.log" | grep -o 'New\|Harbours\|Found' | tr '\n' ' ')" = "New Harbours Found " ] \
+  && echo "ok    a query follows typed and background changes, sorted" || fail "SwiftData list order: $(cat "$out/data/list.log")"
+
 # Device frames: --frame wraps the screenshot, every frame and the filmstrip cells (iPhone 16 at 1x:
 # 393x852 screen, 18pt of border and band per side, 3pt for the side buttons). --frame-dir takes the
 # user's image and puts the screen in its transparent hole. --full-content stays unframed, with a warning.
