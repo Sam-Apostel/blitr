@@ -13,6 +13,7 @@ MAP = {
     "person.crop.rectangle": "user-rectangle", "person.badge.plus": "user-plus", "person.badge.minus": "user-minus",
     "person.badge.key": "user-gear", "person.text.rectangle": "identification-card", "person.badge.shield.checkmark": "user-check",
     "person.wave.2": "user-sound", "person.crop.circle.badge.exclamationmark": "user-circle-dashed",
+    "shoeprints": "footprints",
     "figure.walk": "person-simple-walk", "figure.run": "person-simple-run", "figure.hiking": "person-simple-hike",
     "figure.skiing.downhill": "person-simple-ski", "figure.snowboarding": "person-simple-snowboard",
     "figure.pool.swim": "person-simple-swim", "figure.open.water.swim": "person-simple-swim",
