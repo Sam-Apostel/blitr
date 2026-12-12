@@ -42,7 +42,7 @@ public struct Path: Equatable, Sendable {
         addRoundedRect(in: rect, cornerSize: CGSize(width: cornerRadius, height: cornerRadius), style: style)
     }
     public init(roundedRect rect: CGRect, cornerRadii: RectangleCornerRadii, style: RoundedCornerStyle = .continuous) {
-        addUnevenRoundedRect(rect, cornerRadii)
+        addUnevenRoundedRect(rect, cornerRadii, style: style)
     }
     public init(ellipseIn rect: CGRect) { addEllipse(in: rect) }
     public init(_ callback: (inout Path) -> Void) { callback(&self) }
@@ -119,28 +119,41 @@ public struct Path: Equatable, Sendable {
     }
 
     mutating func addUnevenRoundedRect(_ rect: CGRect, _ radii: RectangleCornerRadii, style: RoundedCornerStyle = .continuous) {
-        let limit = min(rect.width, rect.height) / 2
-        let tl = max(0, min(radii.topLeading, limit)), tr = max(0, min(radii.topTrailing, limit))
-        let bl = max(0, min(radii.bottomLeading, limit)), br = max(0, min(radii.bottomTrailing, limit))
+        let most = max(0, rect.width) + max(0, rect.height)   // keeps `.infinity` finite
+        var (tl, tr) = (max(0, min(radii.topLeading, most)), max(0, min(radii.topTrailing, most)))
+        var (bl, br) = (max(0, min(radii.bottomLeading, most)), max(0, min(radii.bottomTrailing, most)))
+        // Where two corners overflow an edge, each keeps half of it, or what the other leaves free when that is more.
+        func fit(_ r: CGFloat, _ x: CGFloat, _ y: CGFloat) -> CGFloat {
+            min(r, max(rect.width / 2, rect.width - x), max(rect.height / 2, rect.height - y))
+        }
+        (tl, tr, bl, br) = (fit(tl, tr, bl), fit(tr, tl, br), fit(bl, br, tl), fit(br, bl, tr))
         if tl == 0 && tr == 0 && bl == 0 && br == 0 { addRect(rect); return }
-        // Apple's "continuous" corner extends 1.528665 * r along each edge. When the corner is too
-        // large for that to fit it degrades towards a circular arc, which is what we fall back to.
-        let continuous = style == .continuous && max(tl, tr, bl, br) * 1.528665 <= limit + 0.001
+        let continuous = style == .continuous
         let (x0, y0, x1, y1) = (rect.minX, rect.minY, rect.maxX, rect.maxY)
 
         // Each corner is drawn in a local frame: `c` is the corner point, `u` runs along the incoming
         // edge towards the corner and `v` along the outgoing edge away from it.
-        func corner(_ c: CGPoint, _ u: CGVector, _ v: CGVector, _ r: CGFloat) {
+        // Apple's continuous corner runs 1.528665 * r along each edge. On an edge too short for that, the corners
+        // share its length in proportion to their radii, and the control points move in step, down to 1 * r. The
+        // numbers are those of the paths SwiftUI itself returns (`Capsule().path(in:)`, macOS 27.2).
+        func edge(_ length: CGFloat, _ r: CGFloat, _ other: CGFloat) -> (end: CGFloat, near: CGFloat, far: CGFloat) {
+            let end = min(1.528665, length / (r + other))
+            let t = max(0, end - 1) / 0.528665
+            return (end, 0.96 + 0.12849296 * t, 0.82 + 0.04840694 * t)
+        }
+        func corner(_ c: CGPoint, _ u: CGVector, _ v: CGVector, _ r: CGFloat, before: CGFloat, after: CGFloat) {
             func pt(_ a: CGFloat, _ b: CGFloat) -> CGPoint {
                 // a: distance back along the incoming edge, b: distance forward along the outgoing edge
                 CGPoint(x: c.x - u.dx * a * r + v.dx * b * r, y: c.y - u.dy * a * r + v.dy * b * r)
             }
             if r == 0 { addLine(to: c); return }
             if continuous {
-                addLine(to: pt(1.528665, 0))
-                addCurve(to: pt(0.63149379, 0.07491139), control1: pt(1.08849296, 0), control2: pt(0.86840694, 0))
+                let incoming = edge(u.dx != 0 ? rect.width : rect.height, r, before)
+                let outgoing = edge(v.dx != 0 ? rect.width : rect.height, r, after)
+                addLine(to: pt(incoming.end, 0))
+                addCurve(to: pt(0.63149379, 0.07491139), control1: pt(incoming.near, 0), control2: pt(incoming.far, 0))
                 addCurve(to: pt(0.07491139, 0.63149379), control1: pt(0.37282383, 0.16905956), control2: pt(0.16905956, 0.37282383))
-                addCurve(to: pt(0, 1.528665), control1: pt(0, 0.86840694), control2: pt(0, 1.08849296))
+                addCurve(to: pt(0, outgoing.end), control1: pt(0, outgoing.far), control2: pt(0, outgoing.near))
             } else {
                 let k: CGFloat = 0.5522847498
                 addLine(to: pt(1, 0))
@@ -149,10 +162,10 @@ public struct Path: Equatable, Sendable {
         }
         // Clockwise from the middle of the trailing edge, as SwiftUI's own paths go: a dash pattern and `trim` start there.
         move(to: CGPoint(x: x1, y: (y0 + tr + y1 - br) / 2))
-        corner(CGPoint(x: x1, y: y1), CGVector(dx: 0, dy: 1), CGVector(dx: -1, dy: 0), br)
-        corner(CGPoint(x: x0, y: y1), CGVector(dx: -1, dy: 0), CGVector(dx: 0, dy: -1), bl)
-        corner(CGPoint(x: x0, y: y0), CGVector(dx: 0, dy: -1), CGVector(dx: 1, dy: 0), tl)
-        corner(CGPoint(x: x1, y: y0), CGVector(dx: 1, dy: 0), CGVector(dx: 0, dy: 1), tr)
+        corner(CGPoint(x: x1, y: y1), CGVector(dx: 0, dy: 1), CGVector(dx: -1, dy: 0), br, before: tr, after: bl)
+        corner(CGPoint(x: x0, y: y1), CGVector(dx: -1, dy: 0), CGVector(dx: 0, dy: -1), bl, before: br, after: tl)
+        corner(CGPoint(x: x0, y: y0), CGVector(dx: 0, dy: -1), CGVector(dx: 1, dy: 0), tl, before: bl, after: tr)
+        corner(CGPoint(x: x1, y: y0), CGVector(dx: 1, dy: 0), CGVector(dx: 0, dy: 1), tr, before: tl, after: br)
         closeSubpath()
     }
 

@@ -312,7 +312,7 @@ public struct Capsule: InsettableShape {
     public init(style: RoundedCornerStyle = .continuous) { self.style = style }
     public nonisolated func path(in rect: CGRect) -> Path {
         let r = rect.insetBy(dx: insetAmount, dy: insetAmount)
-        return Path(roundedRect: r, cornerRadius: min(r.width, r.height) / 2, style: .circular)
+        return Path(roundedRect: r, cornerRadius: min(r.width, r.height) / 2, style: style)
     }
     public nonisolated func inset(by amount: CGFloat) -> Capsule {
         var copy = self

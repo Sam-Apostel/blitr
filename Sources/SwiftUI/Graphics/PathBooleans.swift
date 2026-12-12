@@ -23,6 +23,9 @@ extension Path {
                     ShimDiagnostics.warn("A path boolean operation failed; the result is empty")
                     return Path()
                 }
+                // Skia's result is meant for an even-odd fill; a `Path` is filled by winding unless told otherwise,
+                // so holes must run the other way.
+                _ = sk_pathop_as_winding(out, out)
                 return Path(skPath: out)
             }
         }
