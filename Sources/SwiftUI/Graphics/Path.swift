@@ -130,29 +130,29 @@ public struct Path: Equatable, Sendable {
 
         // Each corner is drawn in a local frame: `c` is the corner point, `u` runs along the incoming
         // edge towards the corner and `v` along the outgoing edge away from it.
-        func corner(_ c: CGPoint, _ u: CGVector, _ v: CGVector, _ r: CGFloat, first: Bool) {
+        func corner(_ c: CGPoint, _ u: CGVector, _ v: CGVector, _ r: CGFloat) {
             func pt(_ a: CGFloat, _ b: CGFloat) -> CGPoint {
                 // a: distance back along the incoming edge, b: distance forward along the outgoing edge
                 CGPoint(x: c.x - u.dx * a * r + v.dx * b * r, y: c.y - u.dy * a * r + v.dy * b * r)
             }
-            if r == 0 { first ? move(to: c) : addLine(to: c); return }
+            if r == 0 { addLine(to: c); return }
             if continuous {
-                let start = pt(1.528665, 0)
-                first ? move(to: start) : addLine(to: start)
+                addLine(to: pt(1.528665, 0))
                 addCurve(to: pt(0.63149379, 0.07491139), control1: pt(1.08849296, 0), control2: pt(0.86840694, 0))
                 addCurve(to: pt(0.07491139, 0.63149379), control1: pt(0.37282383, 0.16905956), control2: pt(0.16905956, 0.37282383))
                 addCurve(to: pt(0, 1.528665), control1: pt(0, 0.86840694), control2: pt(0, 1.08849296))
             } else {
                 let k: CGFloat = 0.5522847498
-                let start = pt(1, 0)
-                first ? move(to: start) : addLine(to: start)
+                addLine(to: pt(1, 0))
                 addCurve(to: pt(0, 1), control1: pt(1 - k, 0), control2: pt(0, 1 - k))
             }
         }
-        corner(CGPoint(x: x1, y: y0), CGVector(dx: 1, dy: 0), CGVector(dx: 0, dy: 1), tr, first: true)
-        corner(CGPoint(x: x1, y: y1), CGVector(dx: 0, dy: 1), CGVector(dx: -1, dy: 0), br, first: false)
-        corner(CGPoint(x: x0, y: y1), CGVector(dx: -1, dy: 0), CGVector(dx: 0, dy: -1), bl, first: false)
-        corner(CGPoint(x: x0, y: y0), CGVector(dx: 0, dy: -1), CGVector(dx: 1, dy: 0), tl, first: false)
+        // Clockwise from the middle of the trailing edge, as SwiftUI's own paths go: a dash pattern and `trim` start there.
+        move(to: CGPoint(x: x1, y: (y0 + tr + y1 - br) / 2))
+        corner(CGPoint(x: x1, y: y1), CGVector(dx: 0, dy: 1), CGVector(dx: -1, dy: 0), br)
+        corner(CGPoint(x: x0, y: y1), CGVector(dx: -1, dy: 0), CGVector(dx: 0, dy: -1), bl)
+        corner(CGPoint(x: x0, y: y0), CGVector(dx: 0, dy: -1), CGVector(dx: 1, dy: 0), tl)
+        corner(CGPoint(x: x1, y: y0), CGVector(dx: 1, dy: 0), CGVector(dx: 0, dy: 1), tr)
         closeSubpath()
     }
 
