@@ -262,7 +262,10 @@ enum PBXProjectReader {
             }
             for phaseID in item["buildPhases"]?.array ?? [] {
                 switch object(phaseID)["isa"]?.string {
-                case "PBXSourcesBuildPhase": sources += files(of: phaseID).filter { $0.hasSuffix(".swift") }
+                case "PBXSourcesBuildPhase":
+                    sources += files(of: phaseID).filter { $0.hasSuffix(".swift") }
+                    // The renderer reads shaders at run time.
+                    resources += files(of: phaseID).filter { $0.hasSuffix(".metal") }.map { Resource(path: $0) }
                 case "PBXResourcesBuildPhase": resources += files(of: phaseID).map { Resource(path: $0) }
                 default: break
                 }

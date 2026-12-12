@@ -204,6 +204,12 @@ final class Painter {
             gradient(stops) {
                 sk_shader_new_sweep_gradient_color4f(&c, $0, nil, $1, $2, CLAMP_SK_SHADER_TILEMODE, Float(start.degrees), Float(end.degrees), nil)
             }
+        case .shader(let call):
+            guard let shader = MetalShaderStore.make(call, use: .fill, bounds: bounds) else { set(color: .clear); break }
+            sk_paint_set_shader(paint, shader)
+            sk_shader_unref(shader)
+            var c4 = sk_color4f_t(fR: 0, fG: 0, fB: 0, fA: Float(max(0, min(1, opacity))))
+            sk_paint_set_color4f(paint, &c4, nil)
         }
         return paint
     }

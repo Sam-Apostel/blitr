@@ -9,6 +9,7 @@ public struct _Paint: Sendable {
         case angular(stops: [GradientStop], center: UnitPoint, start: Angle, end: Angle)
         case material(MaterialKind, ColorScheme)
         case opacity(Kind, Double)
+        case shader(Shader)
     }
     let kind: Kind
     init(_ kind: Kind) { self.kind = kind }
@@ -23,6 +24,7 @@ public struct _Paint: Sendable {
                 return s.first?.color ?? .clear
             case .material(let m, let scheme): return m.tint(scheme)
             case .opacity(let inner, let o): return go(inner).opacity(o)
+            case .shader: return .clear
             }
         }
         return go(kind)

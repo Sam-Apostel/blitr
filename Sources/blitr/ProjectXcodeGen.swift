@@ -238,7 +238,9 @@ enum XcodeGenReader {
         switch phase {
         case "none": return
         case "resources", "copyFiles": resources.append(Resource(path: path)); return
-        case "sources": if ext == "swift" { sources.append(path) }; return
+        case "sources": 
+            if ext == "swift" { sources.append(path) } else if ext == "metal" { resources.append(Resource(path: path)) }
+            return
         default: break
         }
         if ext == "swift" { sources.append(path); return }

@@ -64,6 +64,7 @@ public struct _VisualOp: Sendable {
         case opacity(Double)
         case blur(CGFloat)
         case colorMatrix([Float])
+        case shader(ShaderEffect)
     }
     let kind: Kind
 }
@@ -95,6 +96,15 @@ extension VisualEffect {
     public func rotationEffect(_ angle: Angle, anchor: UnitPoint = .center) -> some VisualEffect { adding(.rotation(angle, anchor)) }
     public func opacity(_ opacity: Double) -> some VisualEffect { adding(.opacity(opacity)) }
     public func blur(radius: CGFloat, opaque: Bool = false) -> some VisualEffect { adding(.blur(radius)) }
+    public func colorEffect(_ shader: Shader, isEnabled: Bool = true) -> some VisualEffect {
+        isEnabled ? adding(.shader(ShaderEffect(shader: shader, use: .color))) : _AppliedVisualEffect(_visualOps: _visualOps)
+    }
+    public func distortionEffect(_ shader: Shader, maxSampleOffset: CGSize, isEnabled: Bool = true) -> some VisualEffect {
+        isEnabled ? adding(.shader(ShaderEffect(shader: shader, use: .distortion, maxSampleOffset: maxSampleOffset))) : _AppliedVisualEffect(_visualOps: _visualOps)
+    }
+    public func layerEffect(_ shader: Shader, maxSampleOffset: CGSize, isEnabled: Bool = true) -> some VisualEffect {
+        isEnabled ? adding(.shader(ShaderEffect(shader: shader, use: .layer, maxSampleOffset: maxSampleOffset))) : _AppliedVisualEffect(_visualOps: _visualOps)
+    }
     public func saturation(_ amount: Double) -> some VisualEffect { adding(.colorMatrix(Painter.saturationMatrix(Float(amount)))) }
     public func grayscale(_ amount: Double) -> some VisualEffect {
         adding(.colorMatrix(Painter.saturationMatrix(Float(1 - max(0, min(1, amount))))))
@@ -125,10 +135,12 @@ extension VisualEffect {
 final class VisualEffectNode: WrapperNode {
     let effect: (GeometryProxy) -> [_VisualOp]
     let runtime: Runtime
+    let env: EnvironmentValues
     private var ops: [_VisualOp] = []
-    init(child: Node, runtime: Runtime, effect: @escaping (GeometryProxy) -> [_VisualOp]) {
+    init(child: Node, runtime: Runtime, env: EnvironmentValues, effect: @escaping (GeometryProxy) -> [_VisualOp]) {
         self.effect = effect
         self.runtime = runtime
+        self.env = env
         super.init(child: child)
     }
     override func layout(size: CGSize, _ ctx: PlaceContext) {
@@ -137,7 +149,9 @@ final class VisualEffectNode: WrapperNode {
                                    namedSpaces: runtime.namedCoordinateSpaces))
         super.layout(size: size, ctx)
     }
-    override func drawContent(_ p: Painter) {
+    override func drawContent(_ p: Painter) { draw(ops[...], p) }
+
+    private func draw(_ ops: ArraySlice<_VisualOp>, _ p: Painter) {
         let bounds = CGRect(origin: .zero, size: frame.size)
         var restores = 1
         var hidden = false
@@ -148,7 +162,8 @@ final class VisualEffectNode: WrapperNode {
             apply()
             p.translate(-a.x, -a.y)
         }
-        for op in ops {
+        var drawn = false
+        loop: for (index, op) in zip(ops.indices, ops) {
             switch op.kind {
             case .offset(let o): p.translate(o.width, o.height)
             case .scale(let s, let anchor): about(anchor) { p.scale(s.width, s.height) }
@@ -159,9 +174,14 @@ final class VisualEffectNode: WrapperNode {
                 if r > 0 { p.saveLayer(.init(imageFilter: Painter.blurFilter(radius: r, scale: p.scale))); restores += 1 }
             case .colorMatrix(let m):
                 p.saveLayer(.init(colorFilter: Painter.colorMatrixFilter(m))); restores += 1
+            case .shader(let effect):
+                // What is left applies to the image the shader reads.
+                if !hidden { p.drawShaded(effect, size: frame.size, env: env) { self.draw(ops[(index + 1)...], $0) } }
+                drawn = true
+                break loop
             }
         }
-        if !hidden { drawChildren(p) }
+        if !hidden, !drawn { drawChildren(p) }
         for _ in 0..<restores { p.restore() }
     }
 }
@@ -169,7 +189,7 @@ final class VisualEffectNode: WrapperNode {
 struct VisualEffectModifier: ViewModifier, NodeModifier {
     let effect: (GeometryProxy) -> [_VisualOp]
     func makeNode(child: Node, _ ctx: ResolveContext) -> Node {
-        VisualEffectNode(child: child, runtime: ctx.runtime, effect: effect)
+        VisualEffectNode(child: child, runtime: ctx.runtime, env: ctx.env, effect: effect)
     }
 }
 
