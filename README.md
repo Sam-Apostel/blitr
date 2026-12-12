@@ -110,7 +110,7 @@ blitr doctor | version
 | `--preview <n\|name>`, `--all`, `--view "<expr>"` | Which preview, every one, or a view expression. |
 | `--device <id>` | `iphone-16` by default; `blitr devices` lists them all, and names are forgiving. |
 | `--orientation portrait\|landscape\|landscape-right` | Also set by `#Preview(traits: .landscapeLeft)`. |
-| `--ios 18\|26\|27` | Which design to draw (default 27). Apple TV and Watch devices imply `--platform tvos\|watchos`. |
+| `--ios 18\|26\|27` | Which design to draw (default 27). A minor version (`27.0`) draws what that release measured; without one, the newest. Apple TV and Watch devices imply `--platform tvos\|watchos`. |
 | `--layout fit`, `--width`, `--height` | Just the view at its own size, or at a size you propose. |
 | `--crop <part>`, `--crop-padding <pt>` | One part of a full screen: a view's `.accessibilityIdentifier`, a label, or `x,y,w,h` in points. |
 | `--frame`, `--frame-dir <dir>` | Device hardware around the screen, drawn or from your own `<device-id>.png` images. |
@@ -174,15 +174,23 @@ environment, install it in the setup script with the `install.sh` line under [In
 
 The bundled open fonts stand in for Apple's: Inter for SF Pro (laid out with SF Pro's widths, so lines break
 where SF breaks them to within about 1%), Nunito, Source Serif 4 and JetBrains Mono, and Phosphor icons for
-about 2,200 SF Symbols. A Mac uses its own SF Pro, SF Mono, New York and Apple Color Emoji automatically.
+about 2,200 SF Symbols.
 
-For Apple's fonts and the real SF Symbols, download the fonts from Apple (this accepts Apple's licence, which
-allows mock-ups of software for Apple platforms), then map the symbol names once on a Mac:
+**On a Mac there is nothing to set up.** blitr uses the Mac's own SF Pro, SF Mono, New York, Apple Color Emoji and
+SF Symbols. `blitr doctor` should say `symbols: SF Symbols (this Mac's)`. The symbols are the ones of the installed
+macOS, so a symbol that iOS added or redrew later needs a newer macOS. If icons still look
+like stand-ins, check that the command has no `--open-fonts`.
+
+**On Linux**, download Apple's fonts there (this accepts Apple's licence, which allows mock-ups of software for Apple
+platforms). The symbol outlines are in SF Pro, but their names are not, so make the name map once on a Mac and copy
+it next to the fonts:
 
 ```
-scripts/fetch-apple-fonts.sh --accept-apple-font-license
-scripts/mac/generate-symbol-map.sh
+scripts/fetch-apple-fonts.sh --accept-apple-font-license    # on both, into Vendor/apple-fonts
+scripts/mac/generate-symbol-map.sh                          # on the Mac
 ```
+
+Copy `Vendor/apple-fonts/sf-symbols-map.json` from the Mac to the same directory on Linux. Never commit the fonts.
 
 `--open-fonts` forces the open set, which makes renders on Linux and on a Mac match, apart from emoji (a Mac
 always draws Apple Color Emoji).

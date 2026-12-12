@@ -63,7 +63,7 @@ warning if a task is still busy. Two things keep that from depending on the mach
 | `Sources/SwiftUI/Controls` | buttons, toggles, pickers, text input, indicators |
 | `Sources/SwiftUI/Containers` | `ScrollView`, lazy stacks, grids, `Layout` protocol, `Canvas` |
 | `Sources/SwiftUI/Chrome` | navigation and tab bars, lists, sheets, alerts (hand-drawn system UI) |
-| `Sources/SwiftUI/Symbols` | SF Symbol stand-ins (generated from Phosphor Icons by `scripts/generate-symbols.py`) |
+| `Sources/SwiftUI/Symbols` | SF Symbols: the Mac's own (`SystemSymbols`), and stand-ins generated from Phosphor Icons by `scripts/generate-symbols.py` |
 | `Sources/SwiftUI/Compat` | `ObservableObject`-era wrappers, `App`/`Scene`, the representable placeholder |
 | `Sources/SwiftUI/Glass` | iOS design language (`--ios 18/26/27`), `glassEffect` and glass painting |
 | `Sources/SwiftUI/Accessibility` | accessibility tree, tap targets and issues (`--accessibility-*`) |
@@ -187,6 +187,11 @@ The tool and engine build and run natively on macOS (issue #19). What differs fr
 - **Fonts.** Unless `--open-fonts` is given, the tool passes `/System/Library/Fonts` as the Apple font
   directory when no downloaded copy exists (`Installation.locate`); `FontLibrary` knows the system file names
   (`SFNS.ttf`, `SFNSRounded.ttf`, `SFNSMono.ttf`, `NewYork.ttf`, `Apple Color Emoji.ttc`).
+- **SF Symbols.** Whenever Apple's fonts are used, `SystemSymbols` asks AppKit for a symbol's shapes by name, weight,
+  point size and scale: the glyph draws into a PDF in memory, whose fills are read back in order (a fill with opacity 0
+  is a cut-out). On iOS 26 and later the image takes the size measured on the simulator (`SymbolFrames`). Nothing
+  is cached on disk or added to the repository. Order of sources in `SymbolLibrary`: this Mac, a downloaded SF Pro
+  with a name map (`AppleSymbols`), the open icons.
 - **At run time** libSkiaSharp links Cocoa, so AppKit and with it Apple's SwiftUICore are mapped into every
   runner, next to our SwiftUI module. Their types carry the same mangled `SwiftUI` names as ours. Nothing in a
   render looks SwiftUI types up by name (the `shake` step finds one UIKit type of ours, `_UIKitDeviceEvents`, by

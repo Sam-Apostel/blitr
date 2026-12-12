@@ -22,7 +22,7 @@ Renders use the time zone the set was captured in (dates and times on screen): t
 `simulatorTimeZone` in the manifest, else a manifest-level `timeZone`, else Europe/Brussels, where the sets
 recorded before the field existed (tvos-26.5) were captured. `--time-zone` overrides it.
 
-Use Apple's fonts (scripts/fetch-apple-fonts.sh) and, if you have one, the SF Symbols name map,
+Run it on a Mac, which draws with its own SF fonts and SF Symbols (check with `blitr doctor`),
 so that font and symbol differences do not drown out layout differences.
 """
 import argparse, concurrent.futures, json, os, re, subprocess, sys
@@ -46,6 +46,8 @@ FOCUS_VARIANTS = {"TVControls-0-right-right": "Prominent"}
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ios", default=None, help="OS version (default 27.0, or the set's version)")
+    ap.add_argument("--configuration", default="debug", choices=["debug", "release"],
+                    help="which build to run; release compares a set in minutes, debug takes about half an hour")
     ap.add_argument("--platform", default="ios", choices=["ios", "tvos", "watchos"])
     ap.add_argument("--set", default=None, help="reference set (default <platform>-<version>)")
     ap.add_argument("--device", default=None, help="default iphone-16, apple-tv-4k on tvOS, apple-watch-series-10-46mm on watchOS")
@@ -71,12 +73,11 @@ def main():
     require_set(os.path.join(ref_root, "manifest.json"), args.set, "manifest.json")
     manifest = json.load(open(os.path.join(ref_root, "manifest.json")))
     ref_dir = os.path.join(ref_root, args.device, args.scheme)
-    bin_dir = subprocess.check_output(["swift", "build", "--show-bin-path"], cwd=root, text=True).strip()
+    bin_dir = subprocess.check_output(["swift", "build", "-c", args.configuration, "--show-bin-path"], cwd=root, text=True).strip()
     tool = os.path.join(bin_dir, "blitr")
     out = os.path.join(root, args.out, args.scheme)
     ours = os.path.join(out, "ours")
     os.makedirs(ours, exist_ok=True)
-    major = args.ios.split(".")[0]
     time_zone = (args.time_zone or manifest.get("devices", {}).get(args.device, {}).get("simulatorTimeZone")
                  or manifest.get("timeZone") or DEFAULT_TIME_ZONE)
 
@@ -103,7 +104,7 @@ def main():
         name, source, index, presses = job
         png = os.path.join(ours, name + ".png")
         cmd = [tool, "render", os.path.join(root, source), "--preview", str(index), "-o", png,
-               "--ios", major, "--device", args.device, "--scheme", args.scheme, "--scale", scale, "--time-zone", time_zone,
+               "--ios", args.ios, "--device", args.device, "--scheme", args.scheme, "--scale", scale, "--time-zone", time_zone,
                "--accessibility-tree", os.path.join(ours, name + ".json")]
         if tvos:
             cmd += ["--platform", "tvos"]
