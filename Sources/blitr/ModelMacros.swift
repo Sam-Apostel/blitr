@@ -113,7 +113,7 @@ enum ModelMacros {
                 members += "\(access)\(keyword) var __modelProperties: [SwiftData._ModelProperty] { \(schema) };"
                 members += "\(access)\(keyword) var __modelUniques: [[String]] { \(inherits ? "super.__modelUniques + " : "")\(uniqueList) };"
                 insert(members, at: tokens[open].end)
-                if !inherits { extensions += " extension \(path): SwiftData.PersistentModel {}" }
+                if !inherits { extensions += " extension \(path): SwiftData.PersistentModel {};" }
                 // Go on inside the class: it may hold nested types.
                 k += 1
                 while k < open { k += 1 }
