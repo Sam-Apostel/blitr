@@ -81,8 +81,10 @@ struct OnChangeModifier<V: Equatable>: ViewModifier, PrimitiveModifier {
 extension Runtime {
     func start(_ action: @escaping @isolated(any) @Sendable () async -> Void) {
         runningTasks += 1
+        startedTasks += 1
+        let owner = startedTasks
         Task { @MainActor in
-            await action()
+            await _RenderClock.$owner.withValue(owner) { await action() }
             self.runningTasks -= 1
             self.needsAnotherPass = true
         }
@@ -91,19 +93,28 @@ extension Runtime {
     /// Lets started tasks run on the main actor until they finish or the time is spent. When every
     /// remaining task is asleep on the virtual clock, the clock moves on to the next wake-up within the
     /// settle time; a task asleep past it is waiting for later, as on a device, and is not reported.
+    /// The clock moves on for every sleeping task, also one started with `Task { }` from `onAppear`, `onChange` or
+    /// a button. Whether such a task still has work to do cannot be known, so it gets a few turns after each wake-up.
     func drainTasks() {
         // Work queued on the main queue (Combine's `receive(on: DispatchQueue.main)`, `DispatchQueue.main.async`
         // from onAppear) runs before the next pass decides whether anything changed.
         // A few turns, so work that queues more work (a delegate callback that asks for a location) runs too.
         for _ in 0..<4 { RunLoop.main.run(mode: .default, before: Date()) }
-        guard runningTasks > 0 else { return }
         let clock = _RenderClock.shared
+        guard runningTasks > 0 || clock.hasSleeperDue else { return }
         let deadline = Date().addingTimeInterval(config.taskTimeout)
-        while runningTasks > 0, Date() < deadline {
+        while runningTasks > 0 || clock.hasSleeperDue, Date() < deadline {
             RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.002))
-            if runningTasks > 0, clock.sleeping >= runningTasks, !clock.advance() { break }
+            guard clock.sleepingOwners >= runningTasks else { continue }
+            if clock.advance() {
+                needsAnotherPass = true
+                // The task that woke runs, and sleeps again if it has more to wait for.
+                for _ in 0..<2 { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.002)) }
+            } else if runningTasks > 0 {
+                break
+            }
         }
-        if runningTasks > clock.sleeping {
+        if runningTasks > clock.sleepingOwners {
             warn("A .task did not finish within \(AnimationDefaults.format(config.taskTimeout))s (--task-timeout); rendering the state reached so far")
         }
     }

@@ -114,6 +114,21 @@ cmp -s "$out/tasks/tasks.png" "$out/tasks/tasks-wait.png" && fail "wait 5 did no
 grep -q 'after 1 s, Done' "$out/tasks/tasks.json" && echo "ok    clock.sleep is virtual" || fail "clock.sleep(for:) did not finish: $(cat "$out/tasks/tasks.json" | head -c 400)"
 [ "$(grep -o 'Offline' "$out/tasks/tasks.json" | wc -l | tr -d ' ')" -ge 2 ] && echo "ok    own sessions are offline" || fail "a session with its own configuration was not offline"
 
+# Defaults: UserDefaults and @AppStorage are one store, every render starts with an empty one, and launch arguments
+# win over what is set. A `Task { }` from onAppear gets past its delays.
+mkdir -p "$out/defaults"
+for n in 1 2; do
+  "$bin" render Examples/Defaults.swift --open-fonts --scale 1 -o "$out/defaults/$n.png" --accessibility-outline >"$out/defaults/$n.log" 2>&1 || fail "defaults render $n"
+  for expected in 'Launches, 1' 'Appearance, dark, dark' 'Homepage, www.example.com' 'App group, from the widget, unset' 'Registered, 12, true' 'Progress, 100 %'; do
+    grep -q "$expected" "$out/defaults/$n.log" || fail "defaults, render $n: no \"$expected\" in $(cat "$out/defaults/$n.log")"
+  done
+done
+cmp -s "$out/defaults/1.png" "$out/defaults/2.png" && echo "ok    defaults start empty for every render" || fail "a render saw the defaults of the one before"
+"$bin" render Examples/Defaults.swift --open-fonts --scale 1 -o "$out/defaults/arguments.png" --accessibility-outline \
+  --arg -launches --arg 7 --arg -enabled --arg NO >"$out/defaults/arguments.log" 2>&1 || fail "defaults with launch arguments"
+grep -q 'Launches, 7' "$out/defaults/arguments.log" && grep -q 'Registered, 12, false' "$out/defaults/arguments.log" \
+  && echo "ok    launch arguments come first in the defaults" || fail "launch arguments: $(cat "$out/defaults/arguments.log")"
+
 # Device frames: --frame wraps the screenshot, every frame and the filmstrip cells (iPhone 16 at 1x:
 # 393x852 screen, 18pt of border and band per side, 3pt for the side buttons). --frame-dir takes the
 # user's image and puts the screen in its transparent hole. --full-content stays unframed, with a warning.

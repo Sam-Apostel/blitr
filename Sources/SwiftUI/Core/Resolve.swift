@@ -39,6 +39,8 @@ package final class Runtime {
     /// Set when state changes after the tree was resolved, so the renderer does another pass.
     var needsAnotherPass = false
     var runningTasks = 0
+    /// `.task`s started so far, which numbers them.
+    var startedTasks = 0
     private(set) var warnings: [String] = []
     private var warningSet: Set<String> = []
     package var config: RenderConfiguration

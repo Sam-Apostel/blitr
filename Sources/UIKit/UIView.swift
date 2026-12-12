@@ -365,9 +365,10 @@ final class _ShakeEvent: UIEvent {
     override var subtype: EventSubtype { .motionShake }
 }
 
-/// Found by name by the `shake` interaction step (SwiftUI cannot import UIKit, which imports SwiftUI).
-enum _UIKitDeviceEvents: _DeviceEventDelivery {
-    @MainActor static func _shake() {
+/// Found by name by the `shake` interaction step (SwiftUI cannot import UIKit, which imports SwiftUI). Public
+/// because nothing refers to it in code: an optimised build leaves out an internal type that nothing uses.
+public enum _UIKitDeviceEvents: _DeviceEventDelivery {
+    @MainActor package static func _shake() {
         let window = UIApplication.shared.keyWindow
         let event = _ShakeEvent()
         window?.motionBegan(.motionShake, with: event)

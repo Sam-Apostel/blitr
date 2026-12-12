@@ -36,6 +36,7 @@ public final class _RenderClock: @unchecked Sendable {
     private struct Sleeper {
         let id: Int
         let deadline: Double
+        let owner: Int?
         let continuation: CheckedContinuation<Void, Error>
     }
     private let lock = NSLock()
@@ -56,6 +57,12 @@ public final class _RenderClock: @unchecked Sendable {
     }
     /// Number of tasks parked in a virtual sleep.
     public var sleeping: Int { lock.withLock { sleepers.count } }
+    /// The `.task` the current code belongs to, given by the runtime when it starts one. Tasks created inside it inherit it.
+    @TaskLocal public static var owner: Int?
+    /// Number of different `.task`s with a sleep under way.
+    public var sleepingOwners: Int { lock.withLock { Set(sleepers.compactMap(\.owner)).count } }
+    /// Whether a sleep ends within the horizon.
+    public var hasSleeperDue: Bool { lock.withLock { sleepers.contains { $0.deadline <= _horizon } } }
 
     public func begin(settleTime: Double) {
         lock.withLock {
@@ -101,7 +108,7 @@ public final class _RenderClock: @unchecked Sendable {
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
                 lock.withLock {
-                    sleepers.append(Sleeper(id: id, deadline: _now + max(0, seconds), continuation: continuation))
+                    sleepers.append(Sleeper(id: id, deadline: _now + max(0, seconds), owner: Self.owner, continuation: continuation))
                 }
             }
         } onCancel: {
