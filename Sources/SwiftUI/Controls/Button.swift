@@ -263,6 +263,8 @@ struct _ButtonVisual: View {
     @Environment(\.designLanguage) private var design
     @Environment(\.accentColor) private var explicitAccent
     @Environment(\.foregroundStyle) private var explicitForeground
+    @Environment(\.isInListRow) private var inListRow
+    @Environment(\.listContentStyle) private var listStyle
     @Environment(\.font) private var userFont
     @Environment(\.renderPlatform) private var platform
     @Environment(\.colorScheme) private var colorScheme
@@ -295,9 +297,15 @@ struct _ButtonVisual: View {
             Runtime.current?.warn(".buttonStyle(.card) is tvOS only; a real iOS build fails. Drawn like .plain")
             return AnyView(content.opacity(isEnabled ? 1 : 0.3))
         case .borderless, .automatic:
-            if !isEnabled { return AnyView(content.foregroundStyle(disabledColor)) }
+            // Colours the title only: a label's icon in a list row keeps the list's tint.
+            func colored(_ color: Color) -> AnyView {
+                AnyView(content.env { $0.foregroundStyle = AnyShapeStyle(color); $0.foregroundStyleLevels = nil })
+            }
+            if !isEnabled { return colored(disabledColor) }
             if explicitForeground != nil && !destructive { return content }
-            return AnyView(content.foregroundStyle(Color.accentColor))
+            // Rows of a plain list do not tint their buttons. measured: iOS 27.2 simulator
+            if kind == .automatic, !destructive, inListRow, listStyle == .plain, design == .liquidGlass27, platform == .iOS { return content }
+            return colored(Color.accentColor)
         case .bordered:
             // Before iOS 26 the glass styles look like their bordered counterparts.
             var fill = tinted ? Color.accentColor.opacity(0.15) : Color(SystemColor.tertiaryFill)

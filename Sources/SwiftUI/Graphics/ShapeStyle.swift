@@ -515,16 +515,17 @@ extension View {
             let outer = $0
             $0.foregroundStyle = style is ForegroundStyle ? outer.foregroundStyle : AnyShapeStyle(_FixedPaintStyle(style._paint(in: outer)))
             $0.foregroundStyleLevels = nil
+            if !(style is ForegroundStyle) { $0.listIconTint = nil }
         }
     }
     public func foregroundStyle<S1: ShapeStyle, S2: ShapeStyle>(_ primary: S1, _ secondary: S2) -> some View {
-        env { $0.foregroundStyle = AnyShapeStyle(primary); $0.foregroundStyleLevels = [AnyShapeStyle(primary), AnyShapeStyle(secondary)] }
+        env { $0.foregroundStyle = AnyShapeStyle(primary); $0.foregroundStyleLevels = [AnyShapeStyle(primary), AnyShapeStyle(secondary)]; $0.listIconTint = nil }
     }
     public func foregroundStyle<S1: ShapeStyle, S2: ShapeStyle, S3: ShapeStyle>(_ primary: S1, _ secondary: S2, _ tertiary: S3) -> some View {
-        env { $0.foregroundStyle = AnyShapeStyle(primary); $0.foregroundStyleLevels = [AnyShapeStyle(primary), AnyShapeStyle(secondary), AnyShapeStyle(tertiary)] }
+        env { $0.foregroundStyle = AnyShapeStyle(primary); $0.foregroundStyleLevels = [AnyShapeStyle(primary), AnyShapeStyle(secondary), AnyShapeStyle(tertiary)]; $0.listIconTint = nil }
     }
     public func foregroundColor(_ color: Color?) -> some View {
-        env { $0.foregroundStyle = color.map { AnyShapeStyle($0) }; $0.foregroundStyleLevels = nil }
+        env { $0.foregroundStyle = color.map { AnyShapeStyle($0) }; $0.foregroundStyleLevels = nil; $0.listIconTint = nil }
     }
     public func backgroundStyle<S: ShapeStyle>(_ style: S) -> some View { env { $0.backgroundStyle = AnyShapeStyle(style) } }
     public func tint<S: ShapeStyle>(_ tint: S?) -> some View {

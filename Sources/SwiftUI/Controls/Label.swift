@@ -76,17 +76,28 @@ struct _DefaultLabelLayout: View {
     @Environment(\.isInListRow) private var inListRow
     @Environment(\.tvInButtonPlatter) private var inTVButton
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.listIconTint) private var listIconTint
+    /// `.labelStyle(.titleAndIcon)` leaves the icon its size and colour in a list row, only further from the title.
+    /// measured: iOS 27.2 simulator (a star's ink ends at 56.33pt, the title's starts at 74.67)
+    static let listRowSpacing: CGFloat = 16
+    var usesListColumn = true
+    private var tintedIcon: AnyView {
+        guard let listIconTint else { return icon }
+        return AnyView(icon.foregroundStyle(listIconTint))
+    }
     var body: some View {
         if platform == .watchOS && inListRow {
             title.padding(.leading, Self.watchListTitleInset)
                 .overlay(alignment: .leading) { icon.imageScale(.large).frame(width: Self.watchListIconCenter * 2) }
-        } else if design.isGlass && platform != .tvOS && inListRow {
+        } else if design.isGlass && platform != .tvOS && inListRow && usesListColumn {
             // The larger icon does not make the row taller: it is centred on the title's line.
             title.padding(.leading, Self.listTitleInset)
-                .overlay(alignment: .leading) { icon.imageScale(.large).frame(width: Self.listIconCenter * 2) }
+                .overlay(alignment: .leading) { tintedIcon.imageScale(.large).frame(width: Self.listIconCenter * 2) }
         } else if design.isGlass && platform == .tvOS && inTVButton {
             let m = Self.tvGlassButtonSpacing(controlSize)
             HStack(spacing: m.spacing) { icon.padding(.leading, m.lead); title }
+        } else if design == .liquidGlass27 && platform == .iOS && inListRow {
+            HStack(spacing: Self.listRowSpacing) { icon; title }
         } else {
             // A tvOS 18 button's label keeps the 6 pt gap (est.).
             HStack(spacing: !design.isGlass || inTVButton ? 6 : platform == .tvOS ? Self.tvGlassSpacing : Self.glassSpacing) { icon; title }
@@ -112,7 +123,7 @@ public struct AutomaticLabelStyle: LabelStyle {
 public struct TitleAndIconLabelStyle: LabelStyle {
     public init() {}
     public func makeBody(configuration: LabelStyleConfiguration) -> some View {
-        _DefaultLabelLayout(title: AnyView(configuration.title), icon: AnyView(configuration.icon))
+        _DefaultLabelLayout(title: AnyView(configuration.title), icon: AnyView(configuration.icon), usesListColumn: false)
     }
 }
 public struct TitleOnlyLabelStyle: LabelStyle {
