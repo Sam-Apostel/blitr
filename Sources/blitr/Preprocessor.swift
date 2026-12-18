@@ -52,6 +52,10 @@ struct Preprocessor {
     /// Whether overrides in extensions are rewritten (see rewriteExtensionOverrides). The reference-capture driver
     /// turns this off: on iOS they compile as they are.
     var rewritesExtensionOverrides = true
+    /// Whether what reads `Locale.current` is rewritten to the `--locale` locale on Linux (renderedLocaleRewrites).
+    /// The reference-capture driver turns this off: on iOS the members it rewrites to do not exist, and
+    /// `Locale.current` is already the simulator's.
+    var rewritesRenderedLocale = true
 
     mutating func process(_ sources: [(path: String, contents: String)], viewExpression: String?) -> Output {
         var files: [(String, String)] = []
@@ -716,7 +720,7 @@ struct Preprocessor {
             }
             // Foundation on Linux keeps Locale.current at en_001, so what reads it formats in the render's locale
             // (`--locale`) instead; see BlitrFoundation's RenderedLocale.swift. On a Mac Locale.current is that locale.
-            if hostOS == "Linux", mask[i] {
+            if hostOS == "Linux", rewritesRenderedLocale, mask[i] {
                 let replacement: (from: String, to: String)? = Self.renderedLocaleRewrites.first { rule in
                     guard hasPrefix(rule.from, at: i) else { return false }
                     let first = rule.from.utf8.first!
