@@ -2,6 +2,7 @@
 // determined, a request for it is answered no, and scheduled requests are kept (and listed) but never
 // delivered.
 @_exported import Foundation
+import CoreLocation
 
 public enum UNAuthorizationStatus: Int, Sendable { case notDetermined, denied, authorized, provisional, ephemeral }
 public enum UNNotificationSetting: Int, Sendable { case notSupported, disabled, enabled }
@@ -120,6 +121,11 @@ open class UNCalendarNotificationTrigger: UNNotificationTrigger, @unchecked Send
     open func nextTriggerDate() -> Date? { Calendar.current.nextDate(after: Date(), matching: dateComponents, matchingPolicy: .nextTime) }
 }
 open class UNPushNotificationTrigger: UNNotificationTrigger, @unchecked Sendable {}
+/// Fires when the device enters or leaves a region. A render never moves, so it never fires.
+open class UNLocationNotificationTrigger: UNNotificationTrigger, @unchecked Sendable {
+    public let region: CLRegion
+    public init(region: CLRegion, repeats: Bool) { self.region = region; super.init(repeats: repeats) }
+}
 
 open class UNNotificationRequest: NSObject, @unchecked Sendable {
     public let identifier: String

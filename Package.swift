@@ -100,7 +100,7 @@ let package = Package(
         .target(name: "Security", dependencies: ["CoreGraphics"], swiftSettings: moduleSettings),
         .target(name: "Network", swiftSettings: moduleSettings),
         .target(name: "CoreSpotlight", dependencies: ["UniformTypeIdentifiers"], swiftSettings: moduleSettings),
-        .target(name: "UserNotifications", swiftSettings: moduleSettings),
+        .target(name: "UserNotifications", dependencies: ["CoreLocation"], swiftSettings: moduleSettings),
         .target(name: "EventKit", dependencies: ["CoreGraphics", "CoreLocation"], swiftSettings: moduleSettings),
         .target(name: "WatchConnectivity", swiftSettings: moduleSettings),
         .target(name: "TipKit", dependencies: ["SwiftUI"], swiftSettings: moduleSettings),
