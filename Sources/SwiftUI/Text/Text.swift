@@ -75,7 +75,14 @@ public struct Text: Equatable, Sendable {
 
     static func format(_ date: Date, _ style: DateStyle, locale: Locale = _RenderedLocale.current) -> String {
         switch style.kind {
-        case .time: return date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, timeZone: .current))
+        case .time:
+            // The locale's hour-and-minute template, not the short time style: nl_BE shows "08:05" where
+            // `formatted(date: .omitted, time: .shortened)` gives "8:05". measured: iOS 27.2 simulator
+            let formatter = DateFormatter()
+            formatter.locale = locale
+            formatter.timeZone = .current
+            formatter.setLocalizedDateFormatFromTemplate("jmm")
+            return formatter.string(from: date)
         case .date: return date.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: locale, timeZone: .current))
         case .relative, .offset:
             let seconds = Int(abs(date.timeIntervalSince(Runtime.now)))

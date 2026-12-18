@@ -193,7 +193,8 @@ mkdir -p "$out/swiftdata"
 "$bin" render Examples/SwiftDataTint.swift --open-fonts --scale 1 --locale nl_BE --time-zone UTC --date 2026-03-02T10:00:00Z \
   -o "$out/swiftdata/tabs.png" --accessibility-outline --steps 'select-tab Settings; select-tab Visits' \
   >"$out/swiftdata/tabs.log" 2>&1 || fail "SwiftData tint render: $(tail -5 "$out/swiftdata/tabs.log")"
-grep -q 'staticText "Park, 13:00"' "$out/swiftdata/tabs.log" && echo "ok    tinted tabs switch; nl_BE times are 24-hour" \
+grep -q 'staticText "Park, 13:00"' "$out/swiftdata/tabs.log" && grep -q 'staticText "Office, 09:00"' "$out/swiftdata/tabs.log" \
+  && echo "ok    tinted tabs switch; nl_BE times are 24-hour, hours in two digits" \
   || fail "SwiftData tint: $(cat "$out/swiftdata/tabs.log")"
 
 # Determinism: same input, same bytes.
