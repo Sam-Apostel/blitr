@@ -46,6 +46,13 @@ struct NavigationTitle {
     let make: @MainActor ((inout EnvironmentValues) -> Void) -> Node
 }
 
+/// A screen pushed by a binding (`navigationDestination(isPresented:)` or `(item:)`), and how to pop it: setting
+/// the binding back, as the back button does.
+struct PresentedDestination {
+    let view: AnyView
+    var pop: (@MainActor () -> Void)?
+}
+
 struct NavigationChrome {
     struct BarSettings {
         var visibility: Visibility?
@@ -70,7 +77,7 @@ struct NavigationChrome {
     var search: SearchConfiguration?
     var destinations: [ObjectIdentifier: (AnyHashable) -> AnyView?] = [:]
     /// Destinations pushed by `navigationDestination(isPresented:)`, `(item:)` or an active NavigationLink.
-    var presented: [AnyView] = []
+    var presented: [PresentedDestination] = []
     var bars: [ToolbarPlacement.Kind: BarSettings] = [:]
     /// `scrollEdgeEffectStyle` / `scrollEdgeEffectHidden` for the top and bottom bars.
     var topEdgeEffectStyle: ScrollEdgeEffectStyle?
@@ -286,11 +293,14 @@ func makeNavigationStack(_ ctx: ResolveContext, path: [AnyHashable], root: (Reso
         pages.append((node, chrome))
     }
     var depth = 0
-    while let view = pages.last?.chrome.presented.first, depth < 8 {
-        let node = resolveSingle(view, contentCtx.child("presented\(depth)"))
+    var topPresentedPop: (@MainActor () -> Void)?
+    while let presented = pages.last?.chrome.presented.first, depth < 8 {
+        let node = resolveSingle(presented.view, contentCtx.child("presented\(depth)"))
         pages.append((node, node.preferences[NavigationChromeKey.self]))
+        topPresentedPop = presented.pop
         depth += 1
     }
+    InteractionRegistry.notePresentedPop(ctx.path, topPresentedPop)
     // Screens pushed by remote `select` on a NavigationLink (focus engine), on top of everything else.
     for (i, push) in (ctx.runtime.focus.pushes[ctx.path] ?? []).enumerated() {
         let view: AnyView
@@ -1275,11 +1285,15 @@ extension View {
     public func navigationDestination<V: View>(isPresented: Binding<Bool>, @ViewBuilder destination: () -> V) -> some View {
         let shown = isPresented.wrappedValue
         let view = AnyView(destination())
-        return navigationChrome { chrome, _ in if shown { chrome.presented.append(view) } }
+        return navigationChrome { chrome, _ in
+            if shown { chrome.presented.append(PresentedDestination(view: view, pop: { isPresented.wrappedValue = false })) }
+        }
     }
     public func navigationDestination<D: Hashable, C: View>(item: Binding<D?>, @ViewBuilder destination: @escaping (D) -> C) -> some View {
-        let item = item.wrappedValue
-        return navigationChrome { chrome, _ in if let item { chrome.presented.append(AnyView(destination(item))) } }
+        let value = item.wrappedValue
+        return navigationChrome { chrome, _ in
+            if let value { chrome.presented.append(PresentedDestination(view: AnyView(destination(value)), pop: { item.wrappedValue = nil })) }
+        }
     }
 
     public func navigationSplitViewColumnWidth(_ width: CGFloat) -> some View { self }
