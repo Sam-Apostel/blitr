@@ -1,5 +1,8 @@
 import Foundation
 import SwiftUI
+#if !canImport(Darwin)
+import UIKit // Linux Foundation has no UndoManager; UIKit carries the stand-in.
+#endif
 
 public struct ModelConfiguration: Identifiable, Hashable, Sendable {
     public struct GroupContainer: Hashable, Sendable {
@@ -27,7 +30,7 @@ public struct ModelConfiguration: Identifiable, Hashable, Sendable {
         self.allowsSave = allowsSave
         self.groupContainer = groupContainer
         self.cloudKitDatabase = cloudKitDatabase
-        url = isStoredInMemoryOnly ? URL(fileURLWithPath: "/dev/null") : URL.applicationSupportDirectory.appendingPathComponent(self.name + ".store")
+        url = isStoredInMemoryOnly ? URL(fileURLWithPath: "/dev/null") : Self.applicationSupport.appendingPathComponent(self.name + ".store")
     }
     public init(_ name: String? = nil, schema: Schema? = nil, url: URL, allowsSave: Bool = true, cloudKitDatabase: CloudKitDatabase = .automatic) {
         self.name = name ?? "default"
@@ -36,6 +39,11 @@ public struct ModelConfiguration: Identifiable, Hashable, Sendable {
         self.cloudKitDatabase = cloudKitDatabase
         isStoredInMemoryOnly = false
         groupContainer = .automatic
+    }
+    /// `URL.applicationSupportDirectory` is missing from Linux's Foundation.
+    private static var applicationSupport: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.temporaryDirectory
     }
     @_disfavoredOverload public init(for types: any PersistentModel.Type..., isStoredInMemoryOnly: Bool = false) {
         self.init(nil, schema: nil, isStoredInMemoryOnly: isStoredInMemoryOnly)

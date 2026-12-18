@@ -104,7 +104,7 @@ let package = Package(
         .target(name: "EventKit", dependencies: ["CoreGraphics", "CoreLocation"], swiftSettings: moduleSettings),
         .target(name: "WatchConnectivity", swiftSettings: moduleSettings),
         .target(name: "TipKit", dependencies: ["SwiftUI"], swiftSettings: moduleSettings),
-        .target(name: "SwiftData", dependencies: ["SwiftUI"], swiftSettings: moduleSettings),
+        .target(name: "SwiftData", dependencies: ["SwiftUI", "UIKit"], swiftSettings: moduleSettings),
         .target(name: "CoreBluetooth", swiftSettings: moduleSettings),
         .target(name: "HealthKit", swiftSettings: moduleSettings),
         .target(name: "Charts", dependencies: ["SwiftUI"], swiftSettings: moduleSettings),
