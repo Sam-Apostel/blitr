@@ -56,8 +56,10 @@ a whole module; pass the directory (or all files) that the view depends on, not 
 - Warnings are lines starting with `warning:` on stderr (or the `warnings` array in `--json`). They name
   anything not rendered faithfully: an SF Symbol with no open equivalent (drawn as a placeholder),
   a missing asset, a UIKit-backed view. Mention relevant ones to the user.
-- Fonts are open substitutes (Inter with SF Pro's advance widths, so line breaks match to about 1%) unless Apple's
-  fonts are installed (`--open-fonts` forces the substitutes). Glyph shapes differ. Compare structure, not exact glyph shapes.
+- Fonts and icons: on a Mac, blitr draws with the Mac's own SF fonts and real SF Symbols, with nothing to set up
+  (`blitr doctor` says `symbols: SF Symbols (this Mac's)`). On Linux, or with `--open-fonts`, they are open
+  substitutes: Inter with SF Pro's advance widths (line breaks match to about 1%) and Phosphor icons. Compare
+  structure there, not exact glyph shapes. The README's "Fonts and symbols" says how to use Apple's on Linux.
 - You see one frame after `onAppear` and `.task` have run (`--task-timeout <s>` gives slow tasks longer).
   `--steps "tap Settings; snapshot"` taps, types and scrolls first; see docs/INTERACTION.md.
 

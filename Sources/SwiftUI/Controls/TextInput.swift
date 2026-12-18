@@ -33,6 +33,7 @@ struct _FieldBody: View {
     @Environment(\.renderPlatform) private var platform
     @Environment(\.designLanguage) private var design
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.multilineTextAlignment) private var textAlignment
 
     var body: some View {
         if platform == .tvOS { return AnyView(_TVFieldBody(text: text, placeholder: placeholder, secure: secure)) }
@@ -53,7 +54,7 @@ struct _FieldBody: View {
                 Text(verbatim: shown)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: textAlignment == .trailing ? .trailing : textAlignment == .center ? .center : .leading)
         .opacity(isEnabled ? 1 : 0.5)
         if bordered && glass {
             // measured: iOS 27.0 simulator (ControlsInputs): 34pt, 8pt text inset, a hairline
@@ -90,6 +91,16 @@ enum TextFieldMetrics {
     static let dot: CGFloat = 7.33
     static let dotPitch: CGFloat = 10
     static let dotInset: CGFloat = 0.67
+}
+
+extension Binding {
+    /// The value as text. Text that does not parse leaves the value as it was, or clears an optional one.
+    func text<F: ParseableFormatStyle>(_ format: F) -> Binding<String> where Value == F.FormatInput, F.FormatOutput == String {
+        Binding<String>(get: { format.format(wrappedValue) }, set: { if let value = try? format.parseStrategy.parse($0) { wrappedValue = value } })
+    }
+    func text<F: ParseableFormatStyle>(_ format: F) -> Binding<String> where Value == F.FormatInput?, F.FormatOutput == String {
+        Binding<String>(get: { wrappedValue.map(format.format) ?? "" }, set: { wrappedValue = try? format.parseStrategy.parse($0) })
+    }
 }
 
 public struct TextField<Label: View>: View {
@@ -133,11 +144,23 @@ extension TextField where Label == Text {
     }
     public init<F: ParseableFormatStyle>(_ titleKey: LocalizedStringKey, value: Binding<F.FormatInput>, format: F, prompt: Text? = nil)
     where F.FormatOutput == String {
-        self.init(text: format.format(value.wrappedValue), placeholder: AnyView(prompt ?? Text(titleKey)))
+        let text = value.text(format)
+        self.init(text: text.wrappedValue, placeholder: AnyView(prompt ?? Text(titleKey)), binding: text)
     }
     public init<S: StringProtocol, F: ParseableFormatStyle>(_ title: S, value: Binding<F.FormatInput>, format: F, prompt: Text? = nil)
     where F.FormatOutput == String {
-        self.init(text: format.format(value.wrappedValue), placeholder: AnyView(prompt ?? Text(title)))
+        let text = value.text(format)
+        self.init(text: text.wrappedValue, placeholder: AnyView(prompt ?? Text(title)), binding: text)
+    }
+    public init<F: ParseableFormatStyle>(_ titleKey: LocalizedStringKey, value: Binding<F.FormatInput?>, format: F, prompt: Text? = nil)
+    where F.FormatOutput == String {
+        let text = value.text(format)
+        self.init(text: text.wrappedValue, placeholder: AnyView(prompt ?? Text(titleKey)), binding: text)
+    }
+    public init<S: StringProtocol, F: ParseableFormatStyle>(_ title: S, value: Binding<F.FormatInput?>, format: F, prompt: Text? = nil)
+    where F.FormatOutput == String {
+        let text = value.text(format)
+        self.init(text: text.wrappedValue, placeholder: AnyView(prompt ?? Text(title)), binding: text)
     }
     public init<V>(_ titleKey: LocalizedStringKey, value: Binding<V>, formatter: Formatter, prompt: Text? = nil) {
         self.init(text: formatter.string(for: value.wrappedValue) ?? "", placeholder: AnyView(prompt ?? Text(titleKey)))

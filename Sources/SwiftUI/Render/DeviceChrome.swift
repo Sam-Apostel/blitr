@@ -23,6 +23,8 @@ enum DeviceChrome {
             case (.watch, _): drawWatchTime(p, device: device, size: size, scheme: scheme)
             case (_, .homeButton): drawHomeButtonStatusBar(p, device: device, size: size, scheme: scheme, color: color)
             case (_, .notch(let notch)): drawPhoneStatusBar(p, device: device, size: size, scheme: scheme, color: color, notchWidth: notch.width)
+            case (.phone, _) where osVersion >= 27 && size.width < size.height && device.safeArea.top >= 59:
+                drawRoundedStatusBar(p, device: device, size: size, scheme: scheme, color: color)
             default: drawPhoneStatusBar(p, device: device, size: size, scheme: scheme, color: color, notchWidth: nil)
             }
         }
@@ -97,10 +99,101 @@ enum DeviceChrome {
         static let battery = CGSize(width: 27, height: 13.67)
     }
 
+    /// iOS 27's Dynamic Island status bar: glyphs with rounded ends, and a battery that is solid when full.
+    /// measured: iOS 27.2 simulator, iPhone 17 (402pt wide), and iOS 27.0 simulator, iPhone 16 (393pt, charging).
+    /// The horizontal offsets are from the right edge, the vertical ones from the top of the safe area (up); the
+    /// Wi-Fi glyph is a fit of the captures (arcs round-capped, the dot a sector with rounded corners).
+    struct RoundedStatusBar {
+        var timeSize: CGFloat = 17
+        /// The time's frame centre as a part of the width, and up from the safe area's top.
+        var timeCenterX: CGFloat = 0.1833
+        var timeCenterY: CGFloat = 29.33
+        var signalX: CGFloat = 114
+        var signalWidth: CGFloat = 3.33
+        var signalPitch: CGFloat = 5.33
+        var signalBottom: CGFloat = 23.33
+        var signalHeights: [CGFloat] = [6.33, 8.33, 10.67, 13]
+        var wifiX: CGFloat = 79.11
+        var wifiApex: CGFloat = 22.84
+        var wifiArcs: (radii: [CGFloat], halfAngles: [Double], line: CGFloat) = ([12.09, 7.37], [0.707, 0.662], 2.53)
+        var wifiDot: (radius: CGFloat, halfAngle: Double, rounding: CGFloat) = (3.97, 0.952, 0.72)
+        var batteryX: CGFloat = 63
+        var batteryTop: CGFloat = 35.67
+        var battery = CGSize(width: 25, height: 13)
+        var batteryRadius: CGFloat = 4
+        var capGap: CGFloat = 0.67
+        var capRadius: CGFloat = 2.44
+
+        static let phone16: RoundedStatusBar = {
+            var m = RoundedStatusBar()
+            m.timeSize = 18
+            m.timeCenterX = 0.1802
+            m.timeCenterY = 29.67
+            m.signalX = 114.67
+            m.signalWidth = 3.5
+            m.signalPitch = 5.67
+            m.signalBottom = 22.67
+            m.signalHeights = [6.5, 8.67, 11.17, 13.67]
+            m.wifiX = 76.64
+            m.wifiApex = 22.7
+            m.wifiArcs = ([12.8, 7.84], [0.701, 0.654], 2.66)
+            m.wifiDot = (4.28, 0.91, 0.9)
+            m.batteryX = 58.67
+            m.batteryTop = 37
+            m.battery = CGSize(width: 26.33, height: 13.67)
+            m.batteryRadius = 4.2
+            m.capRadius = 2.57
+            return m
+        }()
+    }
+
+    private static func drawRoundedStatusBar(_ p: Painter, device: DeviceProfile, size: CGSize, scheme: ColorScheme, color: _Paint) {
+        let m = device.safeArea.top >= 62 ? RoundedStatusBar() : .phone16
+        let top = device.safeArea.top
+        drawText(p, clock, size: m.timeSize, weight: .semibold, x: size.width * m.timeCenterX, centerY: top - m.timeCenterY,
+                 anchor: .center, canvas: size, scheme: scheme)
+        for (i, h) in m.signalHeights.enumerated() {
+            let bar = CGRect(x: size.width - m.signalX + CGFloat(i) * m.signalPitch, y: top - m.signalBottom - h, width: m.signalWidth, height: h)
+            p.fill(Path(roundedRect: bar, cornerRadius: m.signalWidth / 2, style: .circular), with: color, in: bar)
+        }
+        let apex = CGPoint(x: size.width - m.wifiX, y: top - m.wifiApex)
+        func sector(_ half: Double) -> (Angle, Angle) { (.radians(-.pi / 2 - half), .radians(-.pi / 2 + half)) }
+        for (radius, half) in zip(m.wifiArcs.radii, m.wifiArcs.halfAngles) {
+            var arc = Path()
+            let (start, end) = sector(half)
+            arc.addArc(center: apex, radius: radius, startAngle: start, endAngle: end, clockwise: false)
+            p.stroke(arc, with: color, style: StrokeStyle(lineWidth: m.wifiArcs.line, lineCap: .round), in: .zero)
+        }
+        // The sector shrunk by the rounding, then outlined with round joins.
+        let lift = m.wifiDot.rounding / CGFloat(sin(m.wifiDot.halfAngle))
+        var dot = Path()
+        let dotApex = CGPoint(x: apex.x, y: apex.y - lift)
+        let (start, end) = sector(m.wifiDot.halfAngle)
+        dot.move(to: dotApex)
+        dot.addArc(center: dotApex, radius: m.wifiDot.radius - m.wifiDot.rounding - lift, startAngle: start, endAngle: end, clockwise: false)
+        dot.closeSubpath()
+        p.fill(dot, with: color, in: .zero)
+        p.stroke(dot, with: color, style: StrokeStyle(lineWidth: m.wifiDot.rounding * 2, lineJoin: .round), in: .zero)
+        let body = CGRect(x: size.width - m.batteryX, y: top - m.batteryTop, width: m.battery.width, height: m.battery.height)
+        p.fill(Path(roundedRect: body, cornerRadius: m.batteryRadius, style: .continuous), with: color, in: body)
+        let capX = body.maxX + m.capGap, r = m.capRadius
+        p.save()
+        p.clip(Path(CGRect(x: capX, y: body.minY, width: r, height: body.height)))
+        let cap = CGRect(x: capX + 2 - r * 2, y: body.midY - r, width: r * 2, height: r * 2)
+        p.fill(Path(ellipseIn: cap), with: color, in: cap)
+        p.restore()
+    }
+
+    /// 9:41 as the rendered region writes it: "09:41" where hours have two digits.
+    private static var clock: String {
+        let format = DateFormatter.dateFormat(fromTemplate: "jmm", options: 0, locale: LocaleKey.defaultValue) ?? ""
+        return format.contains("HH") ? "09:41" : "9:41"
+    }
+
     private static func drawIslandStatusBar(_ p: Painter, device: DeviceProfile, size: CGSize, scheme: ColorScheme, color: _Paint) {
         let m = IslandStatusBar.self
         let centerY = device.safeArea.top - m.centerFromTop
-        drawText(p, "9:41", size: m.timeSize, weight: .semibold, x: size.width * m.timeCenterX, centerY: centerY + 0.33, anchor: .center, canvas: size, scheme: scheme)
+        drawText(p, clock, size: m.timeSize, weight: .semibold, x: size.width * m.timeCenterX, centerY: centerY + 0.33, anchor: .center, canvas: size, scheme: scheme)
         let bottom = centerY + 7.33
         var x = size.width - m.signalFromRight
         for (i, h) in m.signalHeights.enumerated() {
@@ -209,7 +302,7 @@ enum DeviceChrome {
 
     /// "9:41" in the ring status bar's font, centred on x; with SF its digits' ink is centred on (x, inkMidY).
     private static func drawDigits(_ p: Painter, x: CGFloat, inkMidY: CGFloat, canvas: CGSize, scheme: ColorScheme) {
-        drawText(p, "9:41", size: RingMetrics.timeSize, weight: .bold, x: x, centerY: inkMidY,
+        drawText(p, clock, size: RingMetrics.timeSize, weight: .bold, x: x, centerY: inkMidY,
                  anchor: .center, canvas: canvas, scheme: scheme, design: .rounded)
     }
 
@@ -224,7 +317,7 @@ enum DeviceChrome {
         let fontSize: CGFloat = island ? 17 : 15
         // The ears are the screen minus the cutout; the content is centred in each.
         let leftCenter: CGFloat = notchWidth.map { (size.width - $0) / 4 } ?? size.width * 0.19
-        drawText(p, "9:41", size: fontSize, weight: .semibold, x: leftCenter, centerY: centerY, anchor: .center, canvas: size, scheme: scheme)
+        drawText(p, clock, size: fontSize, weight: .semibold, x: leftCenter, centerY: centerY, anchor: .center, canvas: size, scheme: scheme)
 
         // Right cluster: signal bars, Wi-Fi, battery.
         let right: CGFloat = notchWidth.map { size.width - (size.width - $0) / 4 } ?? size.width * 0.81

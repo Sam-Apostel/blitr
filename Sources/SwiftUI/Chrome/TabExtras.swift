@@ -135,6 +135,9 @@ public struct TabViewCustomization: Codable, Hashable, Sendable {
 
 extension AppStorage where Value == TabViewCustomization {
     public init(wrappedValue: Value = TabViewCustomization(), _ key: String, store: UserDefaults? = nil) {
-        self.init(key: key, defaultValue: wrappedValue)
+        // Not a property list value, and only kept for this render, so it stays out of the defaults.
+        self.init(key: key, defaultValue: wrappedValue, store: store, coding: StorageCoding(
+            read: { CompatStore.shared.defaults["customization:" + $1] as? Value },
+            write: { CompatStore.shared.defaults["customization:" + $1] = $2 }))
     }
 }

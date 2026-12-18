@@ -137,11 +137,18 @@ enum GlassOutline {
     case roundedRect(CGRect, radius: CGFloat)
     case path(Path)
 
+    /// Circles are round and capsules have Apple's continuous ends on iOS. measured: iOS 27.2 simulator (tab bar,
+    /// toolbar buttons). tvOS draws its capsules with round ends (measured: tvOS 26.5 simulator).
+    private static func style(_ rect: CGRect, radius: CGFloat) -> RoundedCornerStyle {
+        guard radius >= min(rect.width, rect.height) / 2 - 0.01 else { return .continuous }
+        return RenderedPlatform.platform == .iOS && abs(rect.width - rect.height) > 0.5 ? .continuous : .circular
+    }
+
     var path: Path {
         switch self {
         case .roundedRect(let rect, let radius):
             return Path(roundedRect: rect, cornerRadius: min(radius, min(rect.width, rect.height) / 2),
-                        style: radius >= min(rect.width, rect.height) / 2 - 0.01 ? .circular : .continuous)
+                        style: Self.style(rect, radius: radius))
         case .path(let p): return p
         }
     }

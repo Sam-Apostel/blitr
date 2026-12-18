@@ -34,7 +34,7 @@ let moduleSettings: [SwiftSetting] = [.swiftLanguageMode(.v5), .unsafeFlags([
 let linkEngine: [SwiftSetting] = [.unsafeFlags(["-module-link-name", engineLibrary])]
 
 // Modules linked into the engine library next to the SwiftUI module itself (Combine is a dependency of SwiftUI).
-let shimModules = ["Combine", "UniformTypeIdentifiers", "CoreGraphics", "ImageIO", "CoreImage", "CoreText", "ObjectiveC", "QuartzCore", "UIKit", "CoreLocation", "MapKit", "AppIntents", "ActivityKit", "WidgetKit", "CryptoKit", "Security", "Network", "CoreSpotlight", "UserNotifications", "EventKit", "WatchConnectivity", "Contacts", "PhotosUI", "AuthenticationServices", "PassKit", "PDFKit", "Vision", "VisionKit", "EventKitUI", "ContactsUI", "Translation", "QuickLook", "AppKit", "StoreKit", "AVFoundation", "AVKit", "SafariServices", "MessageUI", "CoreMotion", "CoreHaptics", "TipKit", "os", "OSLog", "WatchKit"]
+let shimModules = ["Combine", "UniformTypeIdentifiers", "CoreGraphics", "ImageIO", "CoreImage", "CoreText", "ObjectiveC", "QuartzCore", "UIKit", "CoreLocation", "MapKit", "AppIntents", "ActivityKit", "WidgetKit", "CryptoKit", "Security", "Network", "CoreSpotlight", "UserNotifications", "EventKit", "WatchConnectivity", "Contacts", "PhotosUI", "AuthenticationServices", "PassKit", "PDFKit", "Vision", "VisionKit", "EventKitUI", "ContactsUI", "Translation", "QuickLook", "AppKit", "StoreKit", "AVFoundation", "AVKit", "SafariServices", "MessageUI", "CoreMotion", "CoreHaptics", "TipKit", "SwiftData", "CoreBluetooth", "HealthKit", "Charts", "os", "OSLog", "WatchKit"]
 
 // Modules that are Apple's own on macOS, and whose targets here are left out there:
 // - Combine, ObjectiveC and Security: Apple's Foundation imports them, so a module of ours with the same name
@@ -104,6 +104,10 @@ let package = Package(
         .target(name: "EventKit", dependencies: ["CoreGraphics", "CoreLocation"], swiftSettings: moduleSettings),
         .target(name: "WatchConnectivity", swiftSettings: moduleSettings),
         .target(name: "TipKit", dependencies: ["SwiftUI"], swiftSettings: moduleSettings),
+        .target(name: "SwiftData", dependencies: ["SwiftUI", "UIKit"], swiftSettings: moduleSettings),
+        .target(name: "CoreBluetooth", swiftSettings: moduleSettings),
+        .target(name: "HealthKit", swiftSettings: moduleSettings),
+        .target(name: "Charts", dependencies: ["SwiftUI"], swiftSettings: moduleSettings),
         .target(name: "os", swiftSettings: moduleSettings),
         .target(name: "WatchKit", dependencies: ["SwiftUI"], swiftSettings: moduleSettings),
         .target(name: "OSLog", dependencies: ["os"], swiftSettings: moduleSettings),

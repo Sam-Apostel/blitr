@@ -15,7 +15,8 @@ A reimplementation of SwiftUI for Linux, drawn with Skia and HarfBuzz, that rend
 ## Calibration rules
 
 - **References:** captured on the Mac with `scripts/mac/` into `~/Library/Application Support/blitr/references` (or `BLITR_REFERENCES`), and never committed: they can be re-captured. Only images used in documentation go in git. Calibration runs on the Mac.
-- **Running it:** run `calibrate.py` with `--jobs 1`. Parallel jobs collide on the shared module cache.
+- **Fonts and icons:** calibrate with the Mac's own SF fonts and SF Symbols, which is the default on a Mac. `blitr doctor` must say `symbols: SF Symbols (this Mac's)`. Nothing has to be downloaded. The regression loop uses `--open-fonts` on purpose, so it shows stand-in icons.
+- **Running it:** run `calibrate.py` with `--jobs 1`, and `--configuration release` after `swift build -c release` (minutes instead of half an hour). Parallel jobs collide on the shared module cache.
 - **Measured constants:**
   - Take every constant from the reference PNGs or accessibility JSONs, not from memory.
   - Mark each with `// measured: <OS version> simulator`.

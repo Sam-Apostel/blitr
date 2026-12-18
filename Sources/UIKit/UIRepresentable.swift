@@ -289,3 +289,43 @@ extension UIHostingController: _AnyHostingController {}
 public protocol _SwiftUIDrawableView: UIView {
     @MainActor var _swiftUIRepresentation: AnyView { get }
 }
+
+// MARK: - Gesture recognizers in SwiftUI. Nothing touches a screenshot, so a recognizer is never made.
+
+@MainActor @preconcurrency
+public protocol UIGestureRecognizerRepresentable {
+    associatedtype UIGestureRecognizerType: UIGestureRecognizer
+    associatedtype Coordinator = Void
+    typealias Context = UIGestureRecognizerRepresentableContext<Self>
+    typealias CoordinateSpaceConverter = UIGestureRecognizerRepresentableCoordinateSpaceConverter
+    func makeUIGestureRecognizer(context: Context) -> UIGestureRecognizerType
+    func updateUIGestureRecognizer(_ recognizer: UIGestureRecognizerType, context: Context)
+    func handleUIGestureRecognizerAction(_ recognizer: UIGestureRecognizerType, context: Context)
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator
+}
+extension UIGestureRecognizerRepresentable {
+    public func updateUIGestureRecognizer(_ recognizer: UIGestureRecognizerType, context: Context) {}
+    public func handleUIGestureRecognizerAction(_ recognizer: UIGestureRecognizerType, context: Context) {}
+}
+extension UIGestureRecognizerRepresentable where Coordinator == Void {
+    public func makeCoordinator(converter: CoordinateSpaceConverter) -> Void {}
+}
+@MainActor @preconcurrency
+public struct UIGestureRecognizerRepresentableContext<Representable: UIGestureRecognizerRepresentable> {
+    public let coordinator: Representable.Coordinator
+    public let converter: UIGestureRecognizerRepresentableCoordinateSpaceConverter
+}
+@MainActor @preconcurrency
+public struct UIGestureRecognizerRepresentableCoordinateSpaceConverter {
+    public var localLocation: CGPoint { .zero }
+    public var localTranslation: CGPoint? { nil }
+    public var localVelocity: CGPoint? { nil }
+    public func location(in coordinateSpace: some CoordinateSpaceProtocol) -> CGPoint { .zero }
+    public func translation(in coordinateSpace: some CoordinateSpaceProtocol) -> CGPoint? { nil }
+    public func velocity(in coordinateSpace: some CoordinateSpaceProtocol) -> CGPoint? { nil }
+    public func convert(globalPoint: CGPoint) -> CGPoint { globalPoint }
+    public func convert(localPoint: CGPoint) -> CGPoint { localPoint }
+}
+extension View {
+    public func gesture<Representable: UIGestureRecognizerRepresentable>(_ representable: Representable) -> some View { self }
+}

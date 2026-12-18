@@ -1,7 +1,9 @@
 import CoreGraphics
 import CryptoKit
+import HealthKit
 import Network
 import Security
+import SwiftData
 import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
@@ -12,6 +14,44 @@ import WatchConnectivity
 // PASS/FAIL rows; Tests/Frameworks/run.sh fails if any row says FAIL.
 
 func hex<S: Sequence>(_ bytes: S) -> String where S.Element == UInt8 { bytes.map { String(format: "%02x", $0) }.joined() }
+
+@Model final class Shelf {
+    @Attribute(.unique) var name: String
+    @Relationship(deleteRule: .cascade, inverse: \Book.shelf) var books: [Book] = []
+    init(name: String) { self.name = name }
+}
+@Model final class Book {
+    var title: String
+    var pages: Int
+    var shelf: Shelf?
+    init(title: String, pages: Int, shelf: Shelf? = nil) { self.title = title; self.pages = pages; self.shelf = shelf }
+}
+@MainActor func storeChecks(_ check: (String, Bool) -> Void) throws {
+    let container = try ModelContainer(for: Shelf.self, Book.self, configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+    let context = container.mainContext
+    let shelf = Shelf(name: "Travel")
+    context.insert(shelf)
+    for (title, pages) in [("Harbours", 320), ("Alps", 180), ("Islands", 240)] { context.insert(Book(title: title, pages: pages, shelf: shelf)) }
+    check("SwiftData inverse of a to-one relationship", Set(shelf.books.map(\.title)) == ["Harbours", "Alps", "Islands"])
+    try context.save()
+    check("SwiftData save clears the changes", !context.hasChanges)
+    var long = FetchDescriptor<Book>(predicate: #Predicate { $0.pages > 200 }, sortBy: [SortDescriptor(\.pages, order: .reverse)])
+    check("SwiftData fetch filters and sorts", try context.fetch(long).map(\.title) == ["Harbours", "Islands"])
+    long.fetchOffset = 1
+    long.fetchLimit = 1
+    check("SwiftData fetch offset and limit", try context.fetch(long).map(\.title) == ["Islands"])
+    let book = try context.fetch(FetchDescriptor<Book>(predicate: #Predicate { $0.title == "Alps" }))[0]
+    check("SwiftData model by identifier", (context.model(for: book.persistentModelID) as? Book) === book)
+    context.insert(Book(title: "Draft", pages: 1))
+    context.rollback()
+    check("SwiftData rollback drops what was not saved", try context.fetchCount(FetchDescriptor<Book>()) == 3)
+    for shelf in try context.fetch(FetchDescriptor<Shelf>()) { context.delete(shelf) }
+    try context.save()
+    check("SwiftData cascade deletes", try context.fetchCount(FetchDescriptor<Book>()) == 0)
+    for _ in 1...2 { context.insert(Shelf(name: "Garden")) }
+    try context.save()
+    check("SwiftData unique attribute keeps one", try context.fetchCount(FetchDescriptor<Shelf>()) == 1)
+}
 
 @MainActor func checks() -> [(String, Bool)] {
     var result: [(String, Bool)] = []
@@ -34,6 +74,27 @@ func hex<S: Sequence>(_ bytes: S) -> String where S.Element == UInt8 { bytes.map
         == "f7bc83f430538424b13298e6aa6fb143ef4d59a14946175997479dbc2d1a3cd8")
     check("HMAC-SHA1", hex(HMAC<Insecure.SHA1>.authenticationCode(for: Data("The quick brown fox jumps over the lazy dog".utf8), using: key))
         == "de7c9b85b8b78aa6bc8a7a36f70a90701c9db4d9")
+
+    // RFC 5869, test cases 1 and 3.
+    let material = SymmetricKey(data: Data(repeating: 0x0b, count: 22))
+    let derived = HKDF<SHA256>.deriveKey(inputKeyMaterial: material, salt: Data(0...0x0c), info: Data(0xf0...0xf9), outputByteCount: 42)
+    check("HKDF-SHA256", derived.withUnsafeBytes { hex($0) } == "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865")
+    let unsalted = HKDF<SHA256>.deriveKey(inputKeyMaterial: material, outputByteCount: 42)
+    check("HKDF-SHA256 without salt and info", unsalted.withUnsafeBytes { hex($0) } == "8da4e775a563c18f715f802a063c5a31b8a11f5c5ee1879ec3454e5f3c738d2d9d201395faa4b61a96c8")
+
+    do { try storeChecks(check) } catch { check("SwiftData: \(error)", false) }
+
+    func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 1e-6 }
+    check("HealthKit mass", near(HKQuantity(unit: .pound(), doubleValue: 150).doubleValue(for: .gramUnit(with: .kilo)), 68.0388555))
+    check("HealthKit temperature", near(HKQuantity(unit: .degreeFahrenheit(), doubleValue: 98.6).doubleValue(for: .degreeCelsius()), 37))
+    let rate = HKUnit.count().unitDivided(by: .minute())
+    check("HealthKit rate", near(HKQuantity(unit: rate, doubleValue: 90).doubleValue(for: HKUnit.count().unitDivided(by: .second())), 1.5))
+    check("HealthKit incompatible units", !HKQuantity(unit: .meter(), doubleValue: 1).is(compatibleWith: .gram()))
+
+    struct Reading { var value: Int; var label: String }
+    let readings = [Reading(value: 3, label: "low"), Reading(value: 8, label: "high"), Reading(value: 9, label: "high")]
+    let high = #Predicate<Reading> { $0.value > 5 && $0.label == "high" }
+    check("#Predicate evaluates", (try? readings.filter { try high.evaluate($0) }.map(\.value)) == [8, 9])
 
     check("UTType png conforms to image", UTType.png.conforms(to: .image))
     check("UTType png conforms to data", UTType.png.conforms(to: .data))

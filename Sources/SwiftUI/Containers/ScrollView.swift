@@ -61,8 +61,8 @@ final class ScrollNode: Node {
         let c = content.sizeThatFits(contentProposal(for: ProposedViewSize(width: w, height: h)))
         // A horizontal-only scroll view is as tall as its content (measured: tvOS 26.5 simulator, a row of
         // pills in a horizontal ScrollView beside a Spacer in a full-height VStack is 53 pt tall, not half the screen).
-        // Gated to tvOS until an iOS reference shows the same.
-        if scrollsH && !scrollsV, RenderedPlatform.platform == .tvOS, let h {
+        // The same on iOS (measured: iOS 27.2 simulator, ApiGaps-ScrollPositions-3: 50 pt circles in a 50 pt tall scroll view).
+        if scrollsH && !scrollsV, RenderedPlatform.platform == .tvOS || RenderedPlatform.platform == .iOS, let h {
             return CGSize(width: w ?? (c.width + margins.horizontal), height: min(h, c.height + margins.vertical))
         }
         return CGSize(width: w ?? (c.width + margins.horizontal), height: h ?? (c.height + margins.vertical))

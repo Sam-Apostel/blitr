@@ -43,12 +43,17 @@ struct TreeDetailView: View {
                             .monospacedDigit()
                     }
                     .padding(12)
-                    .background(Color(.sky), in: RoundedRectangle(cornerRadius: 10))
+                    .background(.sky, in: RoundedRectangle(cornerRadius: 10))
                 }
             }
             .padding()
         }
     }
+}
+
+extension View {
+    /// Named like the colour set `Sky`, which still gets its `.sky` shorthand.
+    func sky(_ visible: Bool) -> some View { opacity(visible ? 1 : 0) }
 }
 
 #Preview("Tree detail") {

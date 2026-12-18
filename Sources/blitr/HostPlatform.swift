@@ -55,8 +55,11 @@ enum HostPlatform {
         let arch = "x86_64"
         #endif
         let target = ["-target", "\(arch)-apple-macosx\(deploymentTarget)"]
-        guard let sdk = FilteredSDK.path else { return target }
-        return target + ["-sdk", sdk]
+        // The compiler looks for the platform's macro plugins (FoundationMacros, for `#Predicate`) next to the SDK
+        // it is given. The filtered one is in the tool's cache, so the real platform's directory is named.
+        let plugins = FilteredSDK.macroPlugins.map { ["-plugin-path", $0] } ?? []
+        guard let sdk = FilteredSDK.path else { return target + plugins }
+        return target + ["-sdk", sdk] + plugins
         #else
         return []
         #endif
@@ -95,14 +98,27 @@ enum FilteredSDK {
     /// The modules user code may import from the SDK, beyond the ones Foundation brings with it.
     static let roots = ["Foundation", "Combine", "Security", "os", "OSLog", "Observation", "Dispatch", "Darwin"]
 
+    /// The macOS SDK the filtered one is made from.
+    static let real: String? = {
+        let shown = ProcessInfo.processInfo.environment["SDKROOT"].flatMap { $0.isEmpty ? nil : $0 }
+            ?? capture("/usr/bin/xcrun", ["--sdk", "macosx", "--show-sdk-path"])
+        return shown.map { URL(fileURLWithPath: $0).resolvingSymlinksInPath().path }
+    }()
+
+    /// The compiler plugins of the SDK's platform (`MacOSX.platform/Developer/usr/lib/swift/host/plugins`, two levels
+    /// above `SDKs/MacOSX.sdk`). Nil with the Command Line Tools alone, whose toolchain holds them itself.
+    static let macroPlugins: String? = real.flatMap { sdk in
+        let developer = ((sdk as NSString).deletingLastPathComponent as NSString).deletingLastPathComponent
+        let plugins = developer + "/usr/lib/swift/host/plugins"
+        return FileManager.default.fileExists(atPath: plugins) ? plugins : nil
+    }
+
     private static func make() -> String? {
         let env = ProcessInfo.processInfo.environment
         if env["BLITR_FULL_SDK"] == "1" { return nil }
         let fm = FileManager.default
         let xcrun = "/usr/bin/xcrun"
-        guard let shown = env["SDKROOT"].flatMap({ $0.isEmpty ? nil : $0 })
-                ?? capture(xcrun, ["--sdk", "macosx", "--show-sdk-path"]),
-              let real = (try? URL(fileURLWithPath: shown).resolvingSymlinksInPath().path) else { return nil }
+        guard let real else { return nil }
         let settings = (try? fm.attributesOfItem(atPath: real + "/SDKSettings.json"))?[.modificationDate] as? Date
         let key = hash([real, settings.map { "\($0.timeIntervalSince1970)" } ?? "", "filtered-sdk-1"])
         let destination = ModuleBuilder.cacheRoot + "/sdk-" + key

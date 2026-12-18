@@ -2,6 +2,15 @@ import SwiftUI
 import OrchardKit
 import OrchardUI
 
+@MainActor final class BoardModel {
+    static let current = BoardModel()
+    let title = "Season"
+}
+
+/// Reaches main-actor state without saying so: the target isolates to the main actor by default
+/// (SWIFT_DEFAULT_ACTOR_ISOLATION), and this does not compile otherwise.
+func seasonTitle() -> String { BoardModel.current.title }
+
 /// The season on the living-room screen: one card per tree.
 struct TVBoardView: View {
     let state: OrchardState
@@ -10,6 +19,7 @@ struct TVBoardView: View {
         VStack(alignment: .leading, spacing: 40) {
             Text("orchard.title")
                 .font(OrchardTheme.pixel(72))
+                .accessibilityHint(seasonTitle())
             #if os(tvOS)
             Text("Total \(kilogramsText(state.totalKilograms))")
                 .font(.title2)

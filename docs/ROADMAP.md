@@ -23,7 +23,7 @@ Where the renderer stands, what is open (in priority order), and which items nee
 | tvOS 26.5 light, dark | under 1.3%, under 1.4% |
 | watchOS 26.5 (46mm, 42mm, Ultra 2) | under 0.9%, the clock masked |
 
-The iOS 27 sum over all screens is 26.6% in light and 30.5% in dark.
+The iOS 27 sum over all screens is 25.3% in light and 27.6% in dark.
 
 - **Extra outputs:** the accessibility tree, tap targets, `compare` heatmaps and `check --json`.
 - **Device frames** (issue #26): `--frame` draws generic hardware around a render from the device profile; `--frame-dir` uses the user's own frame images.
@@ -46,7 +46,7 @@ The iOS 27 sum over all screens is 26.6% in light and 30.5% in dark.
 - **Check it still works:** `Tests/Projects/run.sh`, `Tests/Frameworks/run.sh` and `Tests/Interaction/run.sh`, plus the regression loop below. CI runs the same.
 - **Regression loop:** `scripts/regression.sh OUT_DIR`, then `scripts/regression.sh --compare BEFORE AFTER`. It renders every `.swift` file under `Tests/Corpus` and `Examples` with `--open-fonts`. Use `--device apple-tv` for files matching `*TV*`. Do it before and after a change and compare the PNGs byte for byte. It renders at a fixed `--date` and time zone, so clocks and timelines draw the same every run.
 - **Calibration:**
-  1. Run `scripts/calibrate.py --ios 27.0 --scheme light --jobs 1`, or `--platform tvos --set tvos-26.5`, or `--platform watchos --device apple-watch-ultra-2`.
+  1. Build with `swift build -c release`, then run `scripts/calibrate.py --configuration release --ios 27.0 --scheme light --jobs 1` (a few minutes; a debug build takes about half an hour), or `--platform tvos --set tvos-26.5`, or `--platform watchos --device apple-watch-ultra-2`.
   2. Measure from the reference PNGs and accessibility JSONs.
   3. Gate each change to the OS version it was measured on.
   4. Mark the constant `// measured: <OS> simulator`.

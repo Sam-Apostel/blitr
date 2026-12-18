@@ -700,6 +700,14 @@ final class Tweener {
             case .dim(let amount):
                 drawStack(i - 1)
                 if amount > 0 { p.fill(Path(rect), with: .color(RGBA(0, 0, 0, amount * v)), in: rect) }
+            case .dimCard(let amount):
+                drawStack(i - 1)
+                if i > 0, let below = entries[i - 1].layer as? SheetLayerNode {
+                    p.save()
+                    p.translate(rect.minX, rect.minY)
+                    p.fill(below.cardShape, with: .color(RGBA(0, 0, 0, amount * v)), in: below.cardRect)
+                    p.restore()
+                }
             case .pushBack(let presenterTop, let dim):
                 p.fill(Path(rect), with: .color(RGBA(0, 0, 0, v)), in: rect)
                 let s = 1 + (SheetMetrics.presenterScale - 1) * CGFloat(v)

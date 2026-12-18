@@ -19,7 +19,11 @@ struct SwiftFileIndex {
     struct Extension {
         var type: String
         var members: Set<String>
+        /// The `static` and `class` ones among them.
+        var staticMembers: Set<String> = []
         var hasConformance: Bool
+        /// The extended type's own name (`Color` for `SwiftUI.Color`).
+        var name = ""
     }
     /// Top-level declared names.
     var declarations: Set<String> = []
@@ -235,7 +239,7 @@ enum SwiftIndexer {
                     } else {
                         pendingScope = .body
                     }
-                    _ = name
+                    if atTopLevel { index.extensions[index.extensions.count - 1].name = name }
                 } else if declarationKeywords.contains(t.text) || t.text == "operator" {
                     var names: [String] = []
                     if t.text == "operator", k > 0 {
@@ -277,7 +281,15 @@ enum SwiftIndexer {
                     }
                     for name in names {
                         if atTopLevel { index.declarations.insert(name) }
-                        else if case .extensionOf(let e) = directScope() { index.extensions[e].members.insert(name) }
+                        else if case .extensionOf(let e) = directScope() {
+                            index.extensions[e].members.insert(name)
+                            // `static` among the modifiers before the keyword (`public static private(set) var`).
+                            var m = k - 1
+                            while m >= 0, tokens[m].kind == .keyword || tokens[m].kind == .attribute || tokens[m].text == "(" || tokens[m].text == ")" {
+                                if tokens[m].text == "static" || tokens[m].text == "class" { index.extensions[e].staticMembers.insert(name); break }
+                                m -= 1
+                            }
+                        }
                     }
                 }
             case .punct:

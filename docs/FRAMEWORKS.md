@@ -75,7 +75,11 @@ and `!` right after them are removed.
 | QuartzCore | CACurrentMediaTime, CATransform3D math | CALayer family stores properties; CADisplayLink never fires (one frame) | via the owning view |
 | ObjectiveC | associated objects (side table), Selector values | swizzling functions do nothing; nothing responds to selectors | |
 | UniformTypeIdentifiers | UTType with ~95 system types, extensions, MIME types, conformance, exported/imported types | | |
-| CryptoKit | SHA-256/384/512, SHA-1, MD5, HMAC, SymmetricKey | AES-GCM, ChaChaPoly, Curve25519 throw | |
+| CryptoKit | SHA-256/384/512, SHA-1, MD5, HMAC, HKDF, SymmetricKey | AES-GCM, ChaChaPoly, Curve25519 throw | |
+| SwiftData | models in memory: insert, delete, fetch (predicate, sort, limit, offset), `@Query` that follows changes, relationships with their inverse and delete rules, unique attributes, rollback, `@ModelActor` | files, CloudKit and migration plans: every render starts with an empty store | |
+| HealthKit | units, conversions and quantities, sample and type values | authorization not determined, queries find nothing, saving fails as without permission | |
+| CoreBluetooth | identifiers and value types | powered on, finds and connects to nothing | |
+| Charts | | marks, scales and axes compile | `Chart`: placeholder |
 | Security | keychain items in memory (add/copy/update/delete with status codes), SecRandomCopyBytes | access control objects | |
 | PhotosUI | | items load nil; picker sheets not shown (warn) | PhotosPicker as its label in a button |
 | AuthenticationServices | | requests never complete; credential state not found | SignInWithAppleButton: black, white, white outline; sign in/continue/sign up |
@@ -106,6 +110,16 @@ has no Markdown parser: inline markers become `inlinePresentationIntent` runs, l
 `Tests/Frameworks/run.sh` renders known-answer checks (hash vectors, HMAC, UTType conformance, keychain,
 color conversions, formatters) and, with `pip install zxing-cpp pillow`, decodes the QR codes and Code 128
 barcodes of `Examples/Frameworks/Barcodes.swift`. `Examples/Frameworks/` shows the drawn parts.
+
+`UnitChecks.swift` also covers HKDF (RFC 5869), HealthKit conversions and the SwiftData store;
+`Examples/Frameworks/SwiftDataList.swift` is the live query, which the interaction suite drives.
+
+## SwiftData's macros
+
+The macro plugin for `@Model` ships with Xcode only and expands to code for Apple's framework. `ModelMacros`
+rewrites the sources instead, as `Preprocessor` does for the rest: stored properties go through the model's
+backing, the schema and unique lists become members, and lines stay where they were. What replacing a model by
+another with the same unique value does to its relationships has not been compared with Apple's.
 
 ## Adding a framework
 

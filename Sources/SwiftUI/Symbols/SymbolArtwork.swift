@@ -46,6 +46,7 @@ extension Path {
                 guard let out = sk_path_new() else { return nil }
                 defer { sk_path_delete(out) }
                 guard sk_pathop_op(a, b, kind, out) else { return nil }
+                _ = sk_pathop_as_winding(out, out)   // Skia's result is meant for an even-odd fill
                 return Path(skPath: out)
             }
         }

@@ -43,6 +43,8 @@ package struct RenderConfiguration {
     package var mapTileDirectory: String?
     /// Major OS version whose look is rendered (iOS numbering; tvOS and the others share it).
     var osVersion = RenderedPlatform.defaultVersion
+    /// Minor OS version; `.max` for the newest one measured.
+    var osMinorVersion = Int.max
     var platform = RenderPlatform.iOS
 }
 
@@ -73,6 +75,7 @@ enum Renderer {
         env.platformVersion = config.osVersion
         env.renderPlatform = config.platform
         RenderedPlatform.current = config.osVersion
+        RenderedPlatform.currentMinor = config.osMinorVersion
         RenderedPlatform.platform = config.platform
         RenderedPlatform.watchTextIsExtraLarge = config.device.idiom != .watch || config.device.portraitSize.width >= 200
         // An app's accent color comes from the "AccentColor" asset when there is one.

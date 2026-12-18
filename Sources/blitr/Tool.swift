@@ -422,7 +422,7 @@ func build(_ options: Options, _ installation: Installation) -> Build {
     var preprocessor = Preprocessor()
     preprocessor.platform = options.platform
     preprocessor.hostOS = HostPlatform.osName
-    let output = preprocessor.process(sources, viewExpression: options.view)
+    let output = preprocessor.process(ModelMacros.expand(sources), viewExpression: options.view)
     for warning in output.warnings { note("warning: \(warning)") }
     guard !output.entries.isEmpty else {
         fail("nothing to render: no #Preview, PreviewProvider or @main App found. Pass --view \"YourView()\" to pick a view.")
@@ -628,7 +628,15 @@ func doctor(_ installation: Installation) {
         || installation.fontDirectories.contains { fm.fileExists(atPath: $0 + "/InterVariable.ttf") || fm.fileExists(atPath: $0 + "/SF-Pro.ttf") }
     let usesSF = installation.appleFontDirectory != nil || installation.fontDirectories.contains { fm.fileExists(atPath: $0 + "/SF-Pro.ttf") }
     if let apple = installation.appleFontDirectory { print("Apple fonts:    \(apple)") }
-    print("system font:    \(usesSF ? "SF Pro (fetched from Apple)" : hasSystemFont ? "Inter (open substitute; run scripts/fetch-apple-fonts.sh for SF Pro)" : "MISSING")")
+    print("system font:    \(usesSF ? installation.appleFontDirectory == "/System/Library/Fonts" ? "SF Pro (this Mac's)" : "SF Pro (fetched from Apple)" : hasSystemFont ? "Inter (open substitute; run scripts/fetch-apple-fonts.sh for SF Pro)" : "MISSING")")
+    #if os(macOS)
+    let systemSymbols = usesSF
+    #else
+    let systemSymbols = false
+    #endif
+    let hasSymbolMap = ([installation.appleFontDirectory].compactMap { $0 } + installation.fontDirectories)
+        .contains { fm.fileExists(atPath: $0 + "/sf-symbols-map.json") && fm.fileExists(atPath: $0 + "/SF-Pro.ttf") }
+    print("symbols:        \(systemSymbols ? "SF Symbols (this Mac's)" : hasSymbolMap ? "SF Symbols (SF Pro with a name map)" : "Phosphor icons (open substitutes; see \"Fonts and symbols\" in the README)")")
     exit(hasSystemFont && !installation.swiftc.isEmpty && mismatch == nil ? 0 : 1)
 }
 

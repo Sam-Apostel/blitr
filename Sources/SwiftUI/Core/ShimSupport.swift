@@ -21,6 +21,9 @@ extension ObservedObject.Wrapper {
     package init(_object object: ObjectType) { self.init(object: object) }
 }
 
+/// State outside SwiftUI's own wrappers changed (SwiftData's store): the tree is resolved again.
+package func _stateDidChange() { CompatStore.markChanged() }
+
 // MARK: - Device events for UIKit
 
 /// Device events the interaction steps deliver through UIKit (the `shake` step). UIKit's `_UIKitDeviceEvents`

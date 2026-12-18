@@ -25,6 +25,7 @@ public struct _PreviewEntry {
 public enum _ScreenshotRunner {
     /// Parses the runner's arguments, renders the selected preview, prints a JSON result line.
     public static func run(_ previews: [_PreviewEntry]) -> Never {
+        _RenderDefaults.isolate()
         applyLocale()
         MainActor.assumeIsolated { runOnMain(previews) }
     }
@@ -135,6 +136,11 @@ public enum _ScreenshotRunner {
                     fail("--ios takes a version such as 18, 26, 27 or \"latest\"")
                 }
                 config.osVersion = major
+                let parts = raw.split(separator: ".")
+                if parts.count > 1 {
+                    guard let minor = Int(parts[1]) else { fail("--ios takes a version such as 27 or 27.0") }
+                    config.osMinorVersion = minor
+                }
             case "--no-chrome": config.showsDeviceChrome = false
             case "--show-tips": config.showsTips = true
             case "--background":

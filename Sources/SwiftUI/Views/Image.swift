@@ -281,7 +281,8 @@ extension Image {
         let foreground = paint ?? ForegroundStyle()._paint(in: env)
         switch source {
         case .system(let name):
-            let font = font ?? (env.font ?? .body).resolve(in: env)
+            var font = font ?? (env.font ?? .body).resolve(in: env)
+            if let weight = env.barSymbolWeight, env.fontWeight == nil, font.weight == Font.Weight.regular.value { font.weight = weight.value }
             if let glyph = SymbolLibrary.shared.glyph(named: name, variants: env.symbolVariants, font: font, scale: env.imageScale,
                                                       imageBounds: env.renderPlatform != .tvOS) {
                 return .symbol(glyph, paint: foreground)
@@ -350,6 +351,15 @@ final class ImageNode: Node {
     }
 }
 
+enum BarSymbolWeightKey: EnvironmentKey { static let defaultValue: Font.Weight? = nil }
+extension EnvironmentValues {
+    /// The weight of symbols in a glass navigation bar or toolbar whose font does not say one.
+    var barSymbolWeight: Font.Weight? {
+        get { self[BarSymbolWeightKey.self] }
+        set { self[BarSymbolWeightKey.self] = newValue }
+    }
+}
+
 extension Image: View, PrimitiveView {
     public typealias Body = Never
     func resolve(_ ctx: ResolveContext, into out: inout [Node]) {
@@ -371,6 +381,8 @@ struct SymbolGlyph {
         var path: Path
         var stroke: StrokeStyle?
         var evenOdd = false
+        /// Removes this shape from the layers before it instead of drawing it.
+        var cutsOut = false
     }
     /// Layout size in points.
     var size: CGSize
@@ -387,6 +399,10 @@ struct SymbolGlyph {
         let s = min(rect.width / viewBox.width, rect.height / viewBox.height)
         let dx = rect.minX + (rect.width - viewBox.width * s) / 2, dy = rect.minY + (rect.height - viewBox.height * s) / 2
         let transform = CGAffineTransform(scaleX: s, y: s).concatenating(CGAffineTransform(translationX: dx, y: dy))
+        if layers.contains(where: \.cutsOut) {
+            drawWithCutouts(p, in: rect, paint: paint, transform: transform)
+            return
+        }
         for layer in layers {
             let path = layer.path.applying(transform)
             if var stroke = layer.stroke {
@@ -396,6 +412,31 @@ struct SymbolGlyph {
                 p.fill(path, with: paint, in: rect, style: FillStyle(eoFill: layer.evenOdd))
             }
         }
+    }
+
+    /// Draws the layers as one mask, cut-outs erased from it, then the paint through the mask.
+    @MainActor private func drawWithCutouts(_ p: Painter, in rect: CGRect, paint: _Paint, transform: CGAffineTransform) {
+        if case .material = paint.kind {
+            // A material samples what is behind it, which it would not find inside a layer.
+            var shape = Path()
+            for layer in layers {
+                let path = layer.path.applying(transform)
+                shape = layer.cutsOut ? shape.subtracting(path) : shape.union(path)
+            }
+            p.fill(shape, with: paint, in: rect)
+            return
+        }
+        let area = rect.insetBy(dx: -2, dy: -2), solid = _Paint.color(RGBA(0, 0, 0, 1))
+        p.saveLayer(.init(bounds: area))
+        for layer in layers {
+            if layer.cutsOut { p.saveLayer(.init(bounds: area, rawBlend: DSTOUT_SK_BLENDMODE)) }
+            p.fill(layer.path.applying(transform), with: solid, in: rect, style: FillStyle(eoFill: layer.evenOdd))
+            if layer.cutsOut { p.restore() }
+        }
+        p.saveLayer(.init(bounds: area, rawBlend: SRCIN_SK_BLENDMODE))
+        p.fill(Path(area), with: paint, in: rect)
+        p.restore()
+        p.restore()
     }
 }
 
@@ -420,7 +461,17 @@ final class SymbolLibrary {
             if !extra.isEmpty { candidates.insert((parts + extra).joined(separator: "."), at: 0) }
         }
         let factor: CGFloat = scale == .small ? 0.82 : scale == .large ? 1.28 : 1
-        // Apple's own artwork, when the user has installed SF Pro and a symbol name map.
+        // Apple's own artwork, from the Mac it renders on.
+        let target = _currentConfiguration()
+        let measured = imageBounds && target.platform == .iOS && target.osVersion >= 26
+        if provider == nil, SystemSymbols.shared.isAvailable {
+            for candidate in candidates where !(measured && SymbolFrames.missingOnIOS.contains(candidate)) {
+                let frame = measured ? SymbolFrames.frame(named: candidate, weight: font.weight, scale: scale, pointSize: font.size) : nil
+                if let glyph = SystemSymbols.shared.glyph(named: candidate, weight: font.weight, pointSize: font.size, scale: scale,
+                                                          frame: frame, imageBounds: imageBounds) { return glyph }
+            }
+        }
+        // Or from the user's copy of SF Pro with a symbol name map.
         if provider == nil, AppleSymbols.shared.isAvailable {
             for candidate in candidates {
                 if let glyph = AppleSymbols.shared.glyph(named: candidate, weight: font.weight, pointSize: font.size * factor, imageBounds: imageBounds) { return glyph }

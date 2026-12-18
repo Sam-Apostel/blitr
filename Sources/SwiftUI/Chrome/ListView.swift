@@ -28,6 +28,9 @@ public struct List<SelectionValue: Hashable, Content: View>: View, PrimitiveView
         }
         let rowCtx = ctx.child("list").with {
             $0.isInListRow = true
+            // iOS 26 leaves them in the text's colour. measured: iOS 26.5, 27.0 and 27.2 simulators (SplitView-0)
+            $0.listIconTint = $0.foregroundStyle == nil && $0.designLanguage == .liquidGlass27 && $0.renderPlatform == .iOS
+                ? $0.accentColor ?? Color(SystemColor.blue) : nil
             $0.stackAxis = nil
             $0.listContentStyle = style
             $0[TVInFormKey.self] = forcedStyle != nil

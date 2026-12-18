@@ -24,9 +24,9 @@ struct NavigationGlassMetrics {
     /// Height of an item's frame inside its capsule.
     var itemFrameHeight: CGFloat = 36                 // measured: iOS 27.0 simulator (XCUI frames)
     /// Padding on each side of an icon item's glyph.
-    var iconItemPadding: CGFloat = 10                 // measured: iOS 27.0 simulator (heart 41pt, ellipsis 38pt)
+    var iconItemPadding: CGFloat = 7.17               // measured: iOS 27.0 and 27.2 simulators (heart 41pt, ellipsis 38pt)
     /// Same for an icon alone on its circle.
-    var singleIconItemPadding: CGFloat = 4            // measured: iOS 27.0 simulator (plus 27.3pt, compose 28.7pt)
+    var singleIconItemPadding: CGFloat = 2.1          // measured: iOS 27.0 and 27.2 simulators (plus 27.3pt, share 28.7pt)
     /// Padding on each side of a button's text.
     var textItemPadding: CGFloat = 12                 // measured: iOS 27.0 simulator ("Edit" 53.3pt, "Cancel" 76.7pt)
     /// Padding on each side of text that is not a button (a NavigationLink or plain Text).
@@ -39,6 +39,8 @@ struct NavigationGlassMetrics {
     /// Item labels: 17pt regular text, glyphs at the large symbol scale.
     var itemFont = Font.system(size: 17)              // measured: iOS 27.0 simulator
     var itemImageScale = Image.Scale.large            // measured: iOS 27.0 simulator (gear 23pt, xmark 17.3pt)
+    /// Symbols are a step heavier than regular text.
+    var itemSymbolWeight = Font.Weight.medium         // measured: iOS 27.0 and 27.2 simulators (item widths)
     /// `.confirmationAction` and `.confirm` role labels.
     var prominentItemFont = Font.system(size: 17, weight: .semibold)
 
@@ -97,7 +99,18 @@ struct NavigationGlassMetrics {
     /// An explicit `.soft` or `.hard` style is still drawn.
     var defaultScrollEdge = DefaultScrollEdge.none
 
-    static func forDesign(_ design: DesignLanguage) -> NavigationGlassMetrics { NavigationGlassMetrics() }
+    /// iOS 27: a bar with no title, items or search field takes no room, so content starts at the safe area's top
+    /// (a sheet's at its edge). measured: iOS 27.2 simulator (scroll view, stack and list, on the screen and in sheets)
+    var emptyBarTakesRoom = false
+
+    static func forDesign(_ design: DesignLanguage) -> NavigationGlassMetrics {
+        var m = NavigationGlassMetrics()
+        m.emptyBarTakesRoom = design == .liquidGlass26
+        if design == .liquidGlass27, RenderedPlatform.isAtLeast(iOS: 27, 2) {
+            m.itemFont = .system(size: 17, weight: .medium)   // measured: iOS 27.2 simulator ("Edit" 54.33pt, "Cancel" 78pt)
+        }
+        return m
+    }
 
     /// iOS 26, in a sheet: the bar's items sit on a flat, barely visible capsule instead of glass (no rim, lens
     /// or shadow): the sheet's 236 gray turns 227 under it in light mode, 30 turns 32 in dark mode.

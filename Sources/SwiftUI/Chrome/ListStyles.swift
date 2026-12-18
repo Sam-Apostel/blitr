@@ -66,6 +66,7 @@ public struct ListItemTint: Sendable {
 // MARK: - Environment
 
 enum ListStyleKey: EnvironmentKey { static let defaultValue: ListStyleKind? = nil }
+enum ListIconTintKey: EnvironmentKey { static let defaultValue: Color? = nil }
 enum ListContentStyleKey: EnvironmentKey { static let defaultValue: ListStyleKind? = nil }
 enum DefaultMinListRowHeightKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
 enum DefaultMinListHeaderHeightKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
@@ -75,6 +76,12 @@ enum ListSectionSpacingKey: EnvironmentKey { static let defaultValue = ListSecti
 enum ElevatedPresentationKey: EnvironmentKey { static let defaultValue = false }
 
 extension EnvironmentValues {
+    /// What a `Label`'s icon in a list row is drawn in: the list's tint (a row's own `.tint` does not change it) or
+    /// the row's `.listItemTint`. Nil outside rows, and once a foreground style is set. measured: iOS 27.2 simulator
+    var listIconTint: Color? {
+        get { self[ListIconTintKey.self] }
+        set { self[ListIconTintKey.self] = newValue }
+    }
     /// Style set with `.listStyle` (nil = automatic).
     var listStyleKind: ListStyleKind? {
         get { self[ListStyleKey.self] }
@@ -195,8 +202,11 @@ extension View {
     public func listRowSpacing(_ spacing: CGFloat?) -> some View { env { $0.listRowSpacing = spacing } }
     public func listSectionSpacing(_ spacing: ListSectionSpacing) -> some View { env { $0.listSectionSpacing = spacing } }
     public func listSectionSpacing(_ spacing: CGFloat) -> some View { env { $0.listSectionSpacing = .custom(spacing) } }
-    public func listItemTint(_ tint: ListItemTint?) -> some View { self }
-    public func listItemTint(_ tint: Color?) -> some View { self }
+    public func listItemTint(_ tint: ListItemTint?) -> some View {
+        // Monochrome icons are the secondary label's grey. measured: iOS 27.2 simulator
+        env { if let tint, $0.listIconTint != nil { $0.listIconTint = tint.color ?? Color(SystemColor.secondaryLabel) } }
+    }
+    public func listItemTint(_ tint: Color?) -> some View { listItemTint(tint.map { ListItemTint.fixed($0) }) }
     public func headerProminence(_ prominence: Prominence) -> some View { env { $0.headerProminence = prominence } }
     public func badgeProminence(_ prominence: BadgeProminence) -> some View { self }
 

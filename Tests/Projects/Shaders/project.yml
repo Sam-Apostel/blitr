@@ -1,0 +1,12 @@
+# XcodeGen spec for the shader fixture: one app whose Metal functions draw flat colours run.sh reads back.
+name: Shaders
+options:
+  bundleIdPrefix: example.shaders
+  deploymentTarget:
+    iOS: '17.0'
+targets:
+  Shaders:
+    type: application
+    platform: iOS
+    sources:
+      - Sources

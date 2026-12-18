@@ -74,6 +74,8 @@ echo "== tvOS target"
 run 0 render $fixture/TV/Sources/TVBoardView.swift --open-fonts -v -o "$out/tv.png"
 check "the target's platform is the default --platform" has "target OrchardTV (application, tvOS 17.0)"
 check "rendered on the Apple TV profile" has "3840x2160"
+run 0 render $fixture/TV/Sources/TVBoardView.swift --project $fixture/Orchard.xcodeproj --open-fonts -v -o "$out/tv-xcodeproj.png"
+check "main-actor isolation by default is read from both descriptions" cmp "$out/tv.png" "$out/tv-xcodeproj.png"
 
 echo "== entry points"
 run 0 render $fixture/App/Sources/TreeDetailView.swift --open-fonts --view "TreeRow(tree: SampleOrchard.state.trees[1]).padding()" --layout fit -v -o "$out/view.png"
@@ -119,6 +121,39 @@ check "UIWindow's motionEnded in an extension is kept (a dynamic replacement)" l
 check "overrides in extensions of the app's own classes are kept" lacks "extension DotView"
 check "a controller's viewDidLoad in an extension of its own class is kept" lacks "extension GreetingController"
 check "an override in a class body is kept" lacks "left out \`override var name"
+
+echo "== Metal shaders"
+run 0 render Tests/Projects/Shaders/Sources/ShadersApp.swift --view "ShaderRows()" --layout fit --scale 1 --open-fonts -o "$out/shaders.png"
+check "every shader is translated" lacks "cannot be drawn"
+check "colour, distortion, layer and fill shaders draw their pixels" python3 - "$out/shaders.png" <<'PY'
+import struct, sys, zlib
+data = open(sys.argv[1], "rb").read()
+width, height, depth, kind = struct.unpack(">IIBB", data[16:26])
+assert (width, height, depth) == (80, 160, 8) and kind in (2, 6)
+at, packed = 8, b""
+while at < len(data):
+    size, name = struct.unpack(">I4s", data[at:at + 8])
+    if name == b"IDAT": packed += data[at + 8:at + 8 + size]
+    at += size + 12
+raw, n = zlib.decompress(packed), 4 if kind == 6 else 3
+rows, before = [], bytearray(width * n)
+for y in range(height):
+    start = y * (width * n + 1)
+    mode, line = raw[start], bytearray(raw[start + 1:start + 1 + width * n])
+    for i in range(width * n):
+        a, b, c = (line[i - n] if i >= n else 0), before[i], (before[i - n] if i >= n else 0)
+        p = a + b - c
+        paeth = min((a, b, c), key=lambda v: abs(p - v))
+        line[i] = (line[i] + [0, a, b, (a + b) // 2, paeth][mode]) & 255
+    rows.append(line); before = line
+def pixel(x, y): return tuple(rows[y][x * n:x * n + 3])
+red, blue, white, grey = (255, 0, 0), (0, 0, 255), (255, 255, 255), (64, 64, 64)
+assert [pixel(x, 20) for x in (10, 70)] == [blue, blue]
+assert [pixel(x, 60) for x in (30, 50)] == [red, white]
+assert [pixel(x, 100) for x in (10, 70)] == [white, grey]
+assert [pixel(x, 140) for x in (10, 30, 50, 70)] == [red, blue, red, blue]
+PY
+
 # More than a pipe buffer (64 KB) of diagnostics used to deadlock the tool.
 many="$out/ManyErrors.swift"
 { echo "import SwiftUI"; for i in $(seq 1 1500); do echo "let wrong$i: Int = \"a string, not an integer, to make the compiler print a long diagnostic number $i\""; done; echo '#Preview { Text("x") }'; } >"$many"

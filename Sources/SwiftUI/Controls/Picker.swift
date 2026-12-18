@@ -101,7 +101,13 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         var valueText: String?
         switch kind {
         case .menu:
-            let nodes = options({ $0.foregroundStyle = AnyShapeStyle(Color.accentColor) }, key: "menu")
+            // Outside a list the value is UIKit's button title: `.font` and its relatives do not reach it.
+            // measured: iOS 27.2 simulator (title, heavy, rounded and caption fonts all draw the body font)
+            let plainValue = ctx.env.designLanguage.isGlass && !ctx.env.isInListRow && ctx.env.renderPlatform == .iOS
+            let nodes = options({
+                $0.foregroundStyle = AnyShapeStyle(Color.accentColor)
+                if plainValue { $0.resetFont() }
+            }, key: "menu")
             let selected = selectedIndex(nodes).map { nodes[$0] }
             valueText = selected.map { axText([$0]) }
             if ctx.env.designLanguage.isGlass, !ctx.env.isInListRow, ctx.env.renderPlatform != .tvOS {
