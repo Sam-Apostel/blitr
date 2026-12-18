@@ -26,7 +26,14 @@ struct StorageCoding<Value> {
             // A launch argument is text, which `url(forKey:)` would read as a file path.
             if let text = defaults.string(forKey: key), let url = URL(string: text), url.scheme != nil { return url }
             return defaults.url(forKey: key)
-        }, write: { $0.set($2, forKey: $1) })
+        }, write: { defaults, key, url in
+            #if canImport(Darwin)
+            defaults.set(url, forKey: key)
+            #else
+            // Foundation on Linux keeps only a URL's path (https://www.example.com/start reads back as file:///start).
+            defaults.set(url.isFileURL ? url.path : url.absoluteString, forKey: key)
+            #endif
+        })
     }
 }
 
