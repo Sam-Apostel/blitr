@@ -57,7 +57,8 @@ list the candidates.
 - `"Add"` or `Add`: an accessibility identifier, else an exact label, else a case-insensitive part of a
   label. Interactive elements are searched first; `scroll-to`, `swipe` and `long-press` also find static
   text and images (a row by its text). An element on screen wins over one scrolled out of view.
-- `id:addButton`: an identifier (also matched without the prefix).
+- `id:addButton` or `"id:row:add"`: an identifier (also matched without the prefix); everything after the first
+  `id:` is the identifier, colons included.
 - `"Delete"[2]`: the second match.
 - `#3`: the third interactive element in reading order (the error listing shows the numbers).
 - `@120,400`: the topmost interactive element at a point, in points (the smallest hit area containing it).

@@ -177,7 +177,8 @@ final class ElementIndex {
     func tapAction(_ element: InteractionElement) -> TapAction? {
         if let activate = element.ax.activate { return .run(activate) }
         let frame = element.frame, hit = element.ax.rawHitFrame ?? frame
-        if backButtons.contains(where: { overlap($0, frame) > 0.5 || overlap($0, hit) > 0.5 }) { return .back }
+        // The Liquid Glass back button draws only its chevron, inside a larger 44pt element.
+        if backButtons.contains(where: { overlap($0, frame) > 0.5 || overlap($0, hit) > 0.5 || frame.contains(CGPoint(x: $0.midX, y: $0.midY)) && frame.width <= 60 }) { return .back }
         // The focus engine's element at the same place knows the control's action.
         let snapshot = runtime.focus.snapshot
         var best: (CGFloat, FocusElement)?

@@ -71,7 +71,7 @@ public struct NavigationLink<Label: View, Destination: View>: View, PrimitiveVie
             axApplyShared(out[start...], .button(enabled: ctx.env.isEnabled))
             if isActive, let destination, out.count > start {
                 var chrome = out[start].preferences[NavigationChromeKey.self]
-                chrome.presented.append(AnyView(destination))
+                chrome.presented.append(PresentedDestination(view: AnyView(destination)))
                 out[start].preferences.set(NavigationChromeKey.self, chrome)
             }
             return
@@ -90,7 +90,7 @@ public struct NavigationLink<Label: View, Destination: View>: View, PrimitiveVie
         if isActive, let destination, out.count > start {
             let first = out[start]
             var chrome = first.preferences[NavigationChromeKey.self]
-            chrome.presented.append(AnyView(destination))
+            chrome.presented.append(PresentedDestination(view: AnyView(destination)))
             first.preferences.set(NavigationChromeKey.self, chrome)
         }
     }

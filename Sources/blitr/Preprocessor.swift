@@ -18,6 +18,9 @@ import Foundation
 ///     #selector(tap(_:))               ->  Selector("tap(_:)")   (ObjectiveC's Selector, which UIKit re-exports)
 ///     import CoreImage.CIFilterBuiltins ->  import CoreImage   (the shims are Swift modules, without submodules)
 ///     @Entry var x: T = v              ->  an explicit EnvironmentKey + computed property
+///     @Query var items: [Item]        ->  @Query() var items: [Item]   (lets the compiler infer the element type)
+///     Locale.current, date.formatted(date:time:), .formatted(.dateTime...), DateFormatter()
+///                                  ->  the same in the --locale locale (Linux only; see renderedLocaleRewrites)
 ///     #available(iOS 26, *)            ->  SwiftUI.RenderedPlatform.isAtLeast(iOS: 26)
 ///     #unavailable(iOS 26)             ->  !SwiftUI.RenderedPlatform.isAtLeast(iOS: 26)
 ///     formatter.monthSymbols?[i]       ->  formatter.monthSymbols[i]   (implicitly unwrapped on Apple; see implicitlyUnwrappedSymbols)
@@ -49,6 +52,10 @@ struct Preprocessor {
     /// Whether overrides in extensions are rewritten (see rewriteExtensionOverrides). The reference-capture driver
     /// turns this off: on iOS they compile as they are.
     var rewritesExtensionOverrides = true
+    /// Whether what reads `Locale.current` is rewritten to the `--locale` locale on Linux (renderedLocaleRewrites).
+    /// The reference-capture driver turns this off: on iOS the members it rewrites to do not exist, and
+    /// `Locale.current` is already the simulator's.
+    var rewritesRenderedLocale = true
 
     mutating func process(_ sources: [(path: String, contents: String)], viewExpression: String?) -> Output {
         var files: [(String, String)] = []
@@ -580,6 +587,14 @@ struct Preprocessor {
     /// DateFormatter properties declared `[String]!` / `String!` by Apple's Foundation and non-optional by Linux
     /// Foundation. (Its other implicitly unwrapped properties, and NumberFormatter's, are optional on Linux too;
     /// Calendar's and Locale's symbols are non-optional on both.)
+    /// What reads Locale.current, and the BlitrFoundation members that use the render's locale instead (Linux only).
+    static let renderedLocaleRewrites: [(from: String, to: String)] = [
+        ("Locale.current", "Locale._rendered"),
+        ("Locale.autoupdatingCurrent", "Locale._rendered"),
+        (".formatted(date:", "._renderedFormatted(date:"),
+        (".formatted(.dateTime", ".formatted(Date.FormatStyle._renderedDateTime"),
+        ("DateFormatter()", "DateFormatter._rendered()"),
+    ]
     static let implicitlyUnwrappedSymbols = [
         "monthSymbols", "shortMonthSymbols", "veryShortMonthSymbols",
         "standaloneMonthSymbols", "shortStandaloneMonthSymbols", "veryShortStandaloneMonthSymbols",
@@ -630,6 +645,16 @@ struct Preprocessor {
             if hasToken("@main", at: i) {
                 i += "@main".utf8.count
                 continue
+            }
+            // `@Query var items: [Item]`: this compiler cannot infer the element type of a wrapper written with
+            // no arguments (`Result == [Element]` is not used), while `@Query()` it can.
+            if hasToken("@Query", at: i), i == 0 || !Self.isIdentifierByte(bytes[i - 1]) {
+                let after = i + "@Query".utf8.count
+                if after >= bytes.count || (bytes[after] != UInt8(ascii: "(") && bytes[after] != UInt8(ascii: "<")) {
+                    out += Array("@Query()".utf8)
+                    i = after
+                    continue
+                }
             }
             // Availability checks are always true to the Linux compiler; make them follow --ios instead.
             var availability: (negated: Bool, length: Int)?
@@ -692,6 +717,23 @@ struct Preprocessor {
                 out += Array("._accessoryCorner".utf8)
                 i += 16
                 continue
+            }
+            // Foundation on Linux keeps Locale.current at en_001, so what reads it formats in the render's locale
+            // (`--locale`) instead; see BlitrFoundation's RenderedLocale.swift. On a Mac Locale.current is that locale.
+            if hostOS == "Linux", rewritesRenderedLocale, mask[i] {
+                let replacement: (from: String, to: String)? = Self.renderedLocaleRewrites.first { rule in
+                    guard hasPrefix(rule.from, at: i) else { return false }
+                    let first = rule.from.utf8.first!
+                    if Self.isIdentifierByte(first), i > 0, Self.isIdentifierByte(bytes[i - 1]) || bytes[i - 1] == UInt8(ascii: ".") { return false }
+                    let end = i + rule.from.utf8.count
+                    let last = rule.from.utf8.last!
+                    return !Self.isIdentifierByte(last) || end >= bytes.count || !Self.isIdentifierByte(bytes[end])
+                }
+                if let replacement {
+                    out += Array(replacement.to.utf8)
+                    i += replacement.from.utf8.count
+                    continue
+                }
             }
             // TipKit's `#Rule(...)` macro: the same arguments make a `Tips.Rule` here.
             if hasPrefix("#Rule(", at: i) {

@@ -167,7 +167,11 @@ public struct Color: Hashable, Sendable {
         case .dynamic(let d): return d.resolve(in: env)
         case .opacity(let base, let o): return resolve(base, env).opacity(o)
         case .mix(let a, let b, let t): return resolve(a, env).mix(resolve(b, env), t)
-        case .accent: return (env.accentColor ?? Color.blue).rgba(in: env)
+        case .accent:
+            // A tint that names the accent itself must not resolve to itself again.
+            var outer = env
+            outer.accentColor = nil
+            return (env.accentColor ?? Color.blue).rgba(in: outer)
         case .named(let name):
             if let color = MainActor.assumeIsolated({ AssetCatalog.shared.color(named: name, scheme: env.colorScheme) }) { return color }
             MainActor.assumeIsolated { Runtime.current?.warn("Color asset \"\(name)\" not found; rendered as magenta") }
@@ -209,6 +213,21 @@ extension EnvironmentValues {
 
 extension View {
     public func colorScheme(_ colorScheme: ColorScheme) -> some View { env { $0.colorScheme = colorScheme } }
-    public func accentColor(_ accentColor: Color?) -> some View { env { $0.accentColor = accentColor } }
-    public func tint(_ tint: Color?) -> some View { env { $0.accentColor = tint } }
+    public func accentColor(_ accentColor: Color?) -> some View { env { $0.accentColor = accentColor?.replacingAccent(with: $0.accentColor) } }
+    public func tint(_ tint: Color?) -> some View { env { $0.accentColor = tint?.replacingAccent(with: $0.accentColor) } }
+}
+
+extension Color {
+    /// `.tint(.accentColor)` means the accent from outside, not the new tint: the reference is replaced by it.
+    func replacingAccent(with outer: Color?) -> Color {
+        func replace(_ storage: Storage) -> Storage {
+            switch storage {
+            case .accent: return (outer ?? Color.blue).storage
+            case .opacity(let base, let o): return .opacity(replace(base), o)
+            case .mix(let a, let b, let t): return .mix(replace(a), replace(b), t)
+            case .rgba, .dynamic, .named: return storage
+            }
+        }
+        return Color(replace(storage))
+    }
 }

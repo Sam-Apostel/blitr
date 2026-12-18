@@ -16,10 +16,19 @@ extension EnvironmentValues {
         set { self[DatePickerGraphicalKey.self] = newValue }
     }
 }
+/// A date picker's text: `format` is the en_US pattern; another device locale (`--locale`) uses its own pattern for
+/// the same fields, such as 15:00 for "h:mm a" in nl_BE.
 func formatted(_ date: Date, _ format: String) -> String {
+    let locale = _RenderedLocale.current
     let f = DateFormatter()
-    f.locale = Locale(identifier: "en_US")
-    f.dateFormat = format
+    f.locale = locale
+    let templates = ["h:mm a": "jmm", "M/d/yyyy": "yMd", "MMM d, yyyy": "yMMMd", "LLLL yyyy": "yLLLL"]
+    if locale.identifier != "en_US", let template = templates[format],
+       let localized = DateFormatter.dateFormat(fromTemplate: template, options: 0, locale: locale) {
+        f.dateFormat = localized
+    } else {
+        f.dateFormat = format
+    }
     return f.string(from: date)
 }
 

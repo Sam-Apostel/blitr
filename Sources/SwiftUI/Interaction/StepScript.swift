@@ -162,7 +162,8 @@ enum StepScript {
             }
             nth = n
         }
-        if token.quoted { return .text(text, nth: nth) }
+        // `"id:row:add"` is the identifier `row:add`, as unquoted (the element list prints identifiers that way).
+        if token.quoted { return .text(text.hasPrefix("id:") ? String(text.dropFirst(3)) : text, nth: nth) }
         if text == "first" { return .first }
         if text.hasPrefix("#") {
             guard let n = Int(text.dropFirst()), n >= 1 else { throw fail("\"\(text)\" is not an element index; write #1, #2, ...") }

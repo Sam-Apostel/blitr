@@ -54,9 +54,12 @@ public struct Text: Equatable, Sendable {
         storage = .localized(key)
     }
     public init(_ image: Image) { storage = .image(image) }
-    public init(_ date: Date, style: DateStyle) { storage = .verbatim(Text.format(date, style)) }
+    public init(_ date: Date, style: DateStyle) { storage = .formatted { Text.format(date, style, locale: $0) } }
     public init(_ dates: ClosedRange<Date>) {
-        storage = .verbatim(dates.lowerBound.formatted(date: .omitted, time: .shortened) + " – " + dates.upperBound.formatted(date: .omitted, time: .shortened))
+        storage = .formatted { locale in
+            let style = Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, timeZone: .current)
+            return dates.lowerBound.formatted(style) + " – " + dates.upperBound.formatted(style)
+        }
     }
     public init<F: FormatStyle>(_ input: F.FormatInput, format: F) where F.FormatInput: Equatable, F.FormatOutput == String {
         storage = .formatted { locale in
@@ -70,10 +73,17 @@ public struct Text: Equatable, Sendable {
     public init(_ attributedContent: AttributedString) { storage = .attributed(attributedContent) }
     init(storage: Storage) { self.storage = storage }
 
-    static func format(_ date: Date, _ style: DateStyle) -> String {
+    static func format(_ date: Date, _ style: DateStyle, locale: Locale = _RenderedLocale.current) -> String {
         switch style.kind {
-        case .time: return date.formatted(date: .omitted, time: .shortened)
-        case .date: return date.formatted(date: .long, time: .omitted)
+        case .time:
+            // The locale's hour-and-minute template, not the short time style: nl_BE shows "08:05" where
+            // `formatted(date: .omitted, time: .shortened)` gives "8:05". measured: iOS 27.2 simulator
+            let formatter = DateFormatter()
+            formatter.locale = locale
+            formatter.timeZone = .current
+            formatter.setLocalizedDateFormatFromTemplate("jmm")
+            return formatter.string(from: date)
+        case .date: return date.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: locale, timeZone: .current))
         case .relative, .offset:
             let seconds = Int(abs(date.timeIntervalSince(Runtime.now)))
             if seconds < 60 { return "\(seconds) sec" }

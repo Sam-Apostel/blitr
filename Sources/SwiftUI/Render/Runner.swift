@@ -164,6 +164,7 @@ public enum _ScreenshotRunner {
                     fail("--locale takes a language and region such as en_US, nl_BE or en_US@rg=bezzzz, not \"\(identifier)\"")
                 }
                 config.locale = identifier
+                _RenderedLocale.current = Locale(identifier: identifier)
             case "--location":
                 // Read by CoreLocation itself (CLLocationManager), which does not depend on SwiftUI.
                 let raw = value(flag)
