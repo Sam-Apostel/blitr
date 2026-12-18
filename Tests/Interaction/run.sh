@@ -179,6 +179,23 @@ grep -q 'Shakes: 2' "$out/shake/shake.log" && echo "ok    shake reaches UIWindow
 grep -q 'staticText "Set up in viewDidLoad"' "$out/shake/shake.log" && echo "ok    viewDidLoad in an extension runs" \
   || fail "viewDidLoad in an extension did not run: $(cat "$out/shake/shake.log")"
 
+# Screens pushed by navigationDestination(item:) and (isPresented:) pop with `back` and with the glass back
+# button; a quoted `id:` selector keeps the colons of the identifier.
+mkdir -p "$out/itemnav"
+for script in 'tap Mars; back' 'tap "id:open:about"; tap Back'; do
+  "$bin" render Examples/ItemNavigation.swift --open-fonts --scale 1 -o "$out/itemnav/nav.png" --accessibility-outline \
+    --steps "$script" >"$out/itemnav/nav.log" 2>&1 || fail "item navigation: $script: $(cat "$out/itemnav/nav.log")"
+  grep -q 'button "Mercury"' "$out/itemnav/nav.log" && echo "ok    $script pops to the root" || fail "$script did not pop: $(cat "$out/itemnav/nav.log")"
+done
+
+# `.tint(.accentColor)` around a TabView survives switching tabs; a bare @Query compiles; times follow --locale.
+mkdir -p "$out/swiftdata"
+"$bin" render Examples/SwiftDataTint.swift --open-fonts --scale 1 --locale nl_BE --time-zone UTC --date 2026-03-02T10:00:00Z \
+  -o "$out/swiftdata/tabs.png" --accessibility-outline --steps 'select-tab Settings; select-tab Visits' \
+  >"$out/swiftdata/tabs.log" 2>&1 || fail "SwiftData tint render: $(tail -5 "$out/swiftdata/tabs.log")"
+grep -q 'staticText "Park, 13:00"' "$out/swiftdata/tabs.log" && echo "ok    tinted tabs switch; nl_BE times are 24-hour" \
+  || fail "SwiftData tint: $(cat "$out/swiftdata/tabs.log")"
+
 # Determinism: same input, same bytes.
 for f in $(cd "$out/a" && find . -type f ! -name '*.log' ! -name '*.json' | sort); do
   cmp -s "$out/a/$f" "$out/b/$f" || fail "$f differs between two runs"
