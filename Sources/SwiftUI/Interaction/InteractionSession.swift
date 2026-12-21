@@ -602,6 +602,11 @@ final class InteractionSession {
                 runtime.needsAnotherPass = true
                 return
             }
+            if let pop = InteractionRegistry.presentedPops[stack.path] {
+                pop()
+                runtime.needsAnotherPass = true
+                return
+            }
             if let pop = InteractionRegistry.pathPops[stack.path], pop() {
                 runtime.needsAnotherPass = true
                 return

@@ -50,6 +50,8 @@ enum InteractionRegistry {
     /// Navigation stacks of the pass: the node, its identity, and how to pop a bound path.
     private(set) static var stacks: [(node: Node, path: IdentityPath)] = []
     private(set) static var pathPops: [IdentityPath: @MainActor () -> Bool] = [:]
+    /// The top screen pushed by `navigationDestination(isPresented:)` or `(item:)` per stack: clears its binding.
+    private(set) static var presentedPops: [IdentityPath: @MainActor () -> Void] = [:]
     /// Paging TabViews of the pass.
     private(set) static var pagers: [(node: Node, count: Int, selected: Int, select: @MainActor (Int) -> Void)] = []
     /// Passes run since the counter was last read (for the step log).
@@ -60,6 +62,7 @@ enum InteractionRegistry {
         boxes = []
         stacks = []
         pathPops = [:]
+        presentedPops = [:]
         pagers = []
         passCount += 1
     }
@@ -83,6 +86,11 @@ enum InteractionRegistry {
     static func notePager(_ node: Node, count: Int, selected: Int, select: @escaping @MainActor (Int) -> Void) {
         guard isActive else { return }
         pagers.append((node, count, selected, select))
+    }
+
+    static func notePresentedPop(_ path: IdentityPath, _ pop: (@MainActor () -> Void)?) {
+        guard isActive, let pop else { return }
+        presentedPops[path] = pop
     }
 
     /// `pop` removes the last element of a `NavigationStack(path:)` binding; false when it is empty.
